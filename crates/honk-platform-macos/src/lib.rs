@@ -599,6 +599,12 @@ mod platform {
 
     impl Overlay {
         pub fn new() -> io::Result<Self> {
+            // The event-pump pools begin only after launch. Release temporary
+            // menu, icon and display objects now, keeping our retained handles.
+            autoreleasepool(|_| Self::launch())
+        }
+
+        fn launch() -> io::Result<Self> {
             let mtm = MainThreadMarker::new().ok_or_else(|| {
                 io::Error::other("macOS AppKit overlay must be created on the main thread")
             })?;

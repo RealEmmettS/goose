@@ -15,6 +15,7 @@ features and installation, and [readiness records](docs/readiness/) for release 
 ### Improved
 - App activation starts a stopped goose through the shared settings service. Close leaves it running. Stop and Quit use the existing complete walk-off. Keep explicit settings and login routes separate.
 - Shorten the hidden approach, tie weight shifts to foot lift and shape the neck, wings, eyes and bill during charges and calls. Preserve reduced motion and the screened palette.
+- Drain transient AppKit objects from the initial menu and overlay setup before entering the presentation loop.
 - Pace AppKit around presentation deadlines while retaining the fixed simulation, avoid redundant bitmap clears and observer work, and wake Unix listeners on demand.
 - Refresh the task board with its guarded detail transactions and extend native settings, accessibility and cross-platform launcher tests.
 
@@ -22,6 +23,7 @@ features and installation, and [readiness records](docs/readiness/) for release 
 - Rewrite the README around the website’s platform-specific install recommendations, first-run controls and updates. Link the detailed engineering and qualification records.
 
 ### Fixed
+- Report a restart after save or reset only when still pending or unconfirmed. Preserve a running overlay’s deferred restart across subsequent edits.
 - Require completed profile, modal and draft transitions before native fixture readback, including repeated status messages.
 - Scroll saved profile rows into view before native test clicks on shorter settings panes and verify their complete bounds.
 - Keep the draft authoritative for SDK switches. Scroll clipped native controls into view in fixtures and verify app launch and close independently of held installer leases.

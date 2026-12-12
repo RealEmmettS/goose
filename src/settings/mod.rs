@@ -415,24 +415,8 @@ fn saved_response(
     restart: Vec<&'static str>,
 ) -> Result<Value, Error> {
     let identity = revision.reload_token(path)?;
-    let (apply_state, message) = match send_command(ControlCommand::ReloadIf(identity)) {
-        Ok(ControlResponse::Ok) => ("applied", "Saved and applied to the running goose.".into()),
-        Err(error)
-            if matches!(
-                error.kind(),
-                io::ErrorKind::NotFound | io::ErrorKind::ConnectionRefused
-            ) =>
-        {
-            (
-                "saved",
-                "Saved. The goose will use these settings when it starts.".into(),
-            )
-        }
-        result => (
-            "saved",
-            format!("Saved; runtime reload was not confirmed: {result:?}"),
-        ),
-    };
+    let (apply_state, message, restart) =
+        reload_feedback(send_command(ControlCommand::ReloadIf(identity)), restart);
     let snapshot = ConfigSnapshot {
         config,
         revision,
@@ -443,6 +427,44 @@ fn saved_response(
     data["message"] = json!(message);
     data["restart_required"] = json!(restart);
     Ok(data)
+}
+
+// The file diff describes a potential restart. Only the matching runtime
+// knows whether it still needs one, including after an earlier deferred edit.
+fn reload_feedback(
+    result: io::Result<ControlResponse>,
+    mut restart: Vec<&'static str>,
+) -> (&'static str, String, Vec<&'static str>) {
+    match result {
+        Ok(ControlResponse::Ok) => (
+            "applied",
+            "Saved and applied to the running goose.".into(),
+            vec![],
+        ),
+        Err(error)
+            if matches!(
+                error.kind(),
+                io::ErrorKind::NotFound | io::ErrorKind::ConnectionRefused
+            ) =>
+        {
+            (
+                "saved",
+                "Saved. The goose will use these settings when it starts.".into(),
+                vec![],
+            )
+        }
+        Ok(ControlResponse::Err(reason)) if reason == "RESTART_REQUIRED" => {
+            if restart.is_empty() {
+                restart.push("Desktop session");
+            }
+            ("saved", "Saved.".into(), restart)
+        }
+        result => (
+            "saved",
+            format!("Saved; runtime reload was not confirmed: {result:?}"),
+            restart,
+        ),
+    }
 }
 
 fn runtime_json() -> Value {
@@ -496,6 +518,26 @@ fn runtime_status_json(result: io::Result<ControlResponse>) -> Value {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn save_and_reset_only_request_restart_when_still_needed() {
+        let fields = vec!["Travel across monitors"];
+        for kind in [io::ErrorKind::NotFound, io::ErrorKind::ConnectionRefused] {
+            let (state, message, restart) = reload_feedback(Err(kind.into()), fields.clone());
+            assert_eq!(state, "saved");
+            assert!(message.ends_with("when it starts."));
+            assert!(restart.is_empty());
+        }
+        let applied = reload_feedback(Ok(ControlResponse::Ok), fields.clone());
+        assert_eq!(applied.0, "applied");
+        assert!(applied.2.is_empty());
+        let deferred = || Ok(ControlResponse::Err("RESTART_REQUIRED".into()));
+        assert_eq!(reload_feedback(deferred(), fields.clone()).2, fields);
+        assert!(!reload_feedback(deferred(), vec![]).2.is_empty());
+        let unknown = reload_feedback(Err(io::ErrorKind::TimedOut.into()), fields.clone());
+        assert!(unknown.1.contains("not confirmed"));
+        assert_eq!(unknown.2, fields);
+    }
 
     #[test]
     fn reset_rejects_stale_edits_then_restores_a_clean_document_and_backup() {
