@@ -7,6 +7,9 @@ features and installation, and [readiness records](docs/readiness/) for release 
 
 ## [Unreleased]
 
+### Fixed
+- Handle empty runtime logs in the Windows tray test and run the public installer checks with the revised diagnostic on an isolated branch.
+
 ### Added
 - Add `goose reset` and a confirmed General action sharing locked, backed-up default restoration, profile removal, conditional reload and receipt-owned login reconciliation.
 - Add Home, quick controls, three presets, revision-checked named profiles, one-switch undo and a production-rendered draft preview. Mac settings use a sidebar, system accent, AppKit menu actions and trailing switches.

@@ -252,6 +252,14 @@ public static class Honk300TraySmoke {
 '@
 }
 
+function Read-TrayRuntimeMessage {
+    param([Parameter(Mandatory = $true)] [string] $Path)
+
+    if (-not (Test-Path -LiteralPath $Path)) { return '<runtime stderr unavailable>' }
+    # A healthy runtime can leave a zero-byte log. Get-Content -Raw then returns null.
+    return ((Get-Content -LiteralPath $Path -Raw) ?? '').Trim()
+}
+
 function Test-WindowsTrayRecovery {
     param(
         [Parameter(Mandatory = $true)] [string] $EvidencePath,
@@ -271,11 +279,9 @@ function Test-WindowsTrayRecovery {
         }
         $runtimeMessage = ''
         for ($attempt = 0; $attempt -lt 40; $attempt += 1) {
-            if (Test-Path -LiteralPath $RuntimeStderrPath) {
-                $runtimeMessage = Get-Content -LiteralPath $RuntimeStderrPath -Raw
-                if ($runtimeMessage -match 'Windows notification-area controls are unavailable; CLI controls remain active') {
-                    break
-                }
+            $runtimeMessage = Read-TrayRuntimeMessage -Path $RuntimeStderrPath
+            if ($runtimeMessage -match 'Windows notification-area controls are unavailable; CLI controls remain active') {
+                break
             }
             Start-Sleep -Milliseconds 25
         }
@@ -296,7 +302,7 @@ notification_host=0x$($notificationHost.ToInt64().ToString('X'))
 independent_shell_probe=$($independentProbe.ToString().ToLowerInvariant())
 guid=$guid
 accessible_name=Honk300 controls
-runtime_message=$($runtimeMessage.Trim())
+runtime_message=$runtimeMessage
 "@
         return 'unavailable'
     }
@@ -317,11 +323,7 @@ runtime_message=$($runtimeMessage.Trim())
         if ($before -eq 0) { break }
     }
     if ($before -ne 0) {
-        $runtimeMessage = if (Test-Path -LiteralPath $RuntimeStderrPath) {
-            (Get-Content -LiteralPath $RuntimeStderrPath -Raw).Trim()
-        } else {
-            '<runtime stderr unavailable>'
-        }
+        $runtimeMessage = Read-TrayRuntimeMessage -Path $RuntimeStderrPath
         $independentRegistrationProbe = [Honk300TraySmoke]::ProbeNotificationAreaRecovery()
         if ($independentRegistrationProbe) {
             throw "Windows tray icon did not materialize even though an independent stock-icon fixed-GUID registration/recovery probe succeeded (HRESULT $before after $initialRegistrationPollAttempts polls; runtime: $runtimeMessage)"
@@ -416,11 +418,7 @@ runtime_message=$runtimeMessage
         if ($after -eq 0) { break }
     }
     if ($after -ne 0) {
-        $runtimeMessage = if (Test-Path -LiteralPath $RuntimeStderrPath) {
-            (Get-Content -LiteralPath $RuntimeStderrPath -Raw).Trim()
-        } else {
-            '<runtime stderr unavailable>'
-        }
+        $runtimeMessage = Read-TrayRuntimeMessage -Path $RuntimeStderrPath
         if ($runtimeMessage -notmatch 'Windows taskbar recreated; restored Honk300 controls') {
             throw "runtime did not report a successful TaskbarCreated restore (HRESULT $after after $recoveryPollAttempts polls; runtime: $runtimeMessage)"
         }

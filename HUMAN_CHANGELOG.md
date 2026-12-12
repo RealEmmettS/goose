@@ -18,6 +18,7 @@ has implementation details; [the README](README.md) describes current features a
 - Goose does less repeated work between frames so your computer can rest more often.
 
 ### Behind the scenes
+- We rechecked the published Windows installers with a test that can read an empty error log.
 - New checks help catch stutters, memory growth and awkward entrances before updates go out.
 - Mac accessibility checks now recognize repeated menu links and finish walking through each control once.
 - Checks wait for the window to finish deleting a profile before inspecting the saved settings.

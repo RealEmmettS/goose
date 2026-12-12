@@ -135,8 +135,23 @@ jobs:
     steps:
       - uses: actions/checkout@v6
         with:
-          ref: ${{ inputs.tag }}
+          ref: ${{ github.sha }}
+          fetch-depth: 2
           persist-credentials: false
+      - name: Verify the public 1.12.0 checker differs only in the tray diagnostic
+        shell: pwsh
+        env:
+          TAG: ${{ inputs.tag }}
+        run: |
+          $parent = git rev-parse HEAD^
+          if ($env:TAG -ne 'v1.12.0' -or $parent -ne 'ebdce7eb41e8b340b2c656689a335409e1562622') {
+            throw 'This diagnostic is specific to Goose 1.12.0'
+          }
+          $changes = git diff --name-only $parent HEAD -- script ':(exclude)script/tests'
+          if ($LASTEXITCODE -ne 0 -or ($changes -join ',') -ne 'script/smoke_windows_overlay.ps1') {
+            throw 'Unexpected installer or checker changes'
+          }
+          python -m unittest discover -s script/tests -p test_windows_overlay_smoke.py
       - name: Prove native rollback, upgrade, repair, PE identity, compositor, and uninstall
         env:
           HONK300_SMOKE_TAG: ${{ inputs.tag }}
