@@ -1,6 +1,6 @@
 # Goose application and control-surface artwork
 
-The new blue portrait was generated for Goose with OpenAI image generation. It is a launcher illustration. The desktop character and appearance preview use the procedural renderer. See [ADR 0062](../../docs/adr/0062-launcher-portrait.md).
+The launcher illustration is drawn in [Goose.svg](Goose.svg). The orange bill overlaps a stolen desktop pointer. Solid shapes and a cream outline keep the pointer visible on dark and light desktops. The desktop character and appearance preview use the procedural renderer. See [ADR 0062](../../docs/adr/0062-launcher-portrait.md).
 
 - `settings/assets/launcher/Goose.png` is the 1024-pixel master with the native icon grid applied once. Mac packaging creates the ICNS from it before signing.
 - `settings/assets/launcher/icon.png` is the 512-pixel Linux application and desktop-entry icon. The portable archive still carries the file as `icon.png`.
@@ -17,6 +17,17 @@ zig run -O ReleaseFast --dep app_icon -Mroot=settings/scripts/launcher-icons.zig
   --dep geometry -Mapp_icon="$sdk/canvas/app_icon.zig" -Mgeometry="$sdk/geometry/root.zig"
 ```
 
-To replace the master too, append `-- /path/to/square.png` with a full-bleed source. Check the resulting portrait at small sizes before committing.
+To rebuild the master from the SVG, first render the full square without adding a mask. The following uses the same rasterizer as the checked-in export. Run from the repository root.
+
+```sh
+mkdir -p target/launcher
+npm install --prefix target/launcher --no-save --no-package-lock @resvg/resvg-js@2.6.2
+node -e 'const fs = require("node:fs")
+const { Resvg } = require("./target/launcher/node_modules/@resvg/resvg-js")
+const art = new Resvg(fs.readFileSync("Assets/UI/Goose.svg"))
+fs.writeFileSync("target/launcher/Goose.png", art.render().asPng())'
+```
+
+Append `-- target/launcher/Goose.png` to the Zig command above. This applies the icon grid once and writes all three launcher files. Review the result at small sizes before committing.
 
 The older `honk300-status-goose.svg` and its `@2x.png` raster remain as historical source artwork. The status mark was generated with Quiver AI `arrow-1.1` on 2026-07-17 (generation `942edcac957b43dfae78cb52402faa30`) and normalized to a two-path monochrome silhouette. The previous Windows badge design remains in `honk300-app.svg`.

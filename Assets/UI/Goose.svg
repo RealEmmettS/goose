@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <title>Goose caught with the pointer</title>
+  <rect width="1024" height="1024" fill="#10665B"/>
+  <path fill="#FFFCF0" d="M0 798C28 704 107 628 147 550C179 487 156 445 156 376C156 225 268 116 415 116C552 116 627 200 670 313L659 456C645 547 579 608 484 631C442 641 414 689 424 760C443 891 544 921 558 1024H0Z"/>
+  <path fill="#D5E5DA" d="M558 1024H383C374 887 267 824 319 619C365 644 424 646 484 631C442 641 414 689 424 760C443 891 544 921 558 1024Z"/>
+  <ellipse fill="#121B21" cx="490" cy="338" rx="37" ry="44"/>
+  <path fill="#EF6023" d="M602 399L876 435Q894 437 884 459C858 510 750 533 624 523C596 520 580 502 580 443Z"/>
+  <path fill="#121B21" stroke="#FFFCF0" stroke-width="34" stroke-linejoin="round" d="M686 437L927 641L819 656L879 789L800 825L740 695L652 775Z"/>
+  <path fill="#FF9826" d="M614 293C666 293 699 368 840 390C888 398 916 423 909 457Q906 470 886 469L580 443C581 384 589 293 614 293Z"/>
+  <ellipse fill="#B94412" cx="696" cy="390" rx="21" ry="12" transform="rotate(18 696 390)"/>
+</svg>

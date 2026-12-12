@@ -2,7 +2,7 @@
 
 ## Decision
 
-The Dock screenshot showed a small full-body goose on an automatic grey tile. Use a close-up white goose with an orange bill on blue for Finder, the Dock, Windows application resources and Linux desktop launchers. Keep the platform-specific small controls recognizable.
+The Dock screenshot showed a small full-body goose on an automatic grey tile. The first glossy portrait felt too artificial in review. Use a hand-drawn vector profile holding a mouse pointer against a deep green background for Finder, the Dock, Windows application resources and Linux desktop launchers. The pointer references the desktop interaction even when pointer control is disabled. Keep the platform-specific small controls recognizable.
 
 This updates the launcher and tray artwork relationship in ADR 0054. The macOS menu item continues to use the transparent full-body image as a template. The Linux StatusNotifier retains the same full-color silhouette. Windows uses its small native application resource for the notification area. The status item names, actions, permissions and installation ownership stay unchanged.
 

@@ -10,7 +10,7 @@ has implementation details; [the README](README.md) describes current features a
 - Home puts the everyday controls together. Pick a mood, save your own profiles or preview a new coat before applying it. Mac users get a sidebar, familiar shortcuts and their chosen accent color.
 
 ### Improved
-- A bright blue app icon brings the goose up close so you can spot it even in a crowded Dock or taskbar.
+- The app icon catches Goose stealing your pointer. Look for the white goose on green in the Dock or taskbar.
 - Search Mac settings by name and find each page by its own colorful icon. Related controls now sit together.
 - Open Goose to bring it onto your desktop. Close the controls to keep it there or choose Quit to watch it walk away.
 - The goose appears sooner, shifts its weight as it walks and puts more of its body into each honk and dash. You can still turn down the extra movement.

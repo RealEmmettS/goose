@@ -18,7 +18,7 @@ features and installation, and [readiness records](docs/readiness/) for release 
 - Drain transient AppKit objects from the initial menu and overlay setup before entering the presentation loop.
 - Pace AppKit around presentation deadlines while retaining the fixed simulation, avoid redundant bitmap clears and observer work, and wake Unix listeners on demand.
 - Refresh the task board with its guarded detail transactions and extend native settings, accessibility and cross-platform launcher tests.
-- Package a high-resolution Goose portrait for Finder, the Dock, Windows application resources and Linux desktop entries. Keep a transparent glyph for template rendering and StatusNotifier.
+- Package a flat vector drawing of Goose holding a desktop pointer for Finder, the Dock, Windows application resources and Linux desktop entries. Keep a transparent glyph for template rendering and StatusNotifier.
 - Align Mac navigation with System Settings using search, fixed icon columns, AppKit symbols, grouped rows and clear selected states.
 - Rewrite the README around the website’s platform-specific install recommendations, first-run controls and updates. Link the detailed engineering and qualification records.
 
