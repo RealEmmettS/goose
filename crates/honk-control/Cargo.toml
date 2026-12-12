@@ -14,7 +14,7 @@ tiny-skia.workspace = true
 
 [target.'cfg(unix)'.dependencies]
 libc = "0.2"
-rustix = { version = "1", features = ["fs", "net", "process"] }
+rustix = { version = "1", features = ["fs", "net", "process", "event"] }
 socket2 = "0.6"
 
 [target.'cfg(windows)'.dependencies]

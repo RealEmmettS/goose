@@ -17,8 +17,24 @@
   - [ ] Capture a recurrence and correct only an evidence-backed cause.
 
 ## To-Do
+- [ ] **Qualify and publish Goose 1.12.0** (needs #g18, #g19, #g20) (owner codex) #g21
+  - [ ] Verify exact source and signed candidate across eight targets
+  - [ ] Review motion clips, settings and all measurements with operator before tagging
+  - [ ] Verify unchanged main, publish atomically and check public assets
+  - [ ] Update the managed Mac install and verify production website
 
 ## Active
+- [ ] **Optimize Goose on Apple Silicon and shared runtimes** (owner codex) #g18
+  - [x] Verify installed signed baseline and aliases
+  - [ ] Profile and reduce scheduling, rendering and wakeup costs
+  - [ ] Test matched workloads on Mac and verify other targets
+- [ ] **Refine procedural character and motion** (owner codex) #g19
+  - [x] Review actual motion pairs and entrance and exit
+  - [x] Verify planted contacts, bounds, interactions and goldens
+- [ ] **Simplify desktop controls, profiles and preview** (owner codex) #g20
+  - [x] Add Home, profile switching and rendered draft previews
+  - [ ] Start on app open and preserve graceful quit
+  - [ ] Verify accessible native controls across platforms
 - [ ] **Publish v1.3.7 Windows update lease-path fix-forward** - keep immutable v1.3.6, repair the generated PowerShell archive-path handoff, and complete official installed acceptance (needs #r136) (owner codex) #r137
   - [x] Preserve the safe v1.3.6 failure and unchanged v1.3.5 install evidence.
   - [x] Record ADR 0040 and replace the fragile backslash literal with transport-safe `[char]92`.

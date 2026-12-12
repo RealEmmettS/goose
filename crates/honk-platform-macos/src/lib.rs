@@ -140,13 +140,13 @@ mod platform {
     use objc2::MainThreadMarker;
     use objc2::{define_class, msg_send, sel, AnyThread, DefinedClass, MainThreadOnly};
     use objc2_app_kit::{
-        NSAccessibility, NSApplication, NSApplicationActivationPolicy, NSBackingStoreType,
-        NSBitmapFormat, NSBitmapImageRep, NSCellImagePosition, NSColor, NSColorSpace,
-        NSDeviceRGBColorSpace, NSEvent, NSEventMask, NSImage, NSImageAlignment, NSImageCacheMode,
-        NSImageRep, NSImageScaling, NSImageView, NSMenu, NSMenuItem, NSRunningApplication,
-        NSScreenSaverWindowLevel, NSSquareStatusItemLength, NSStatusBar, NSStatusItem, NSTextField,
-        NSVariableStatusItemLength, NSView, NSWindow, NSWindowCollectionBehavior,
-        NSWindowStyleMask, NSWorkspace,
+        NSAccessibility, NSApplication, NSApplicationActivationPolicy, NSApplicationDelegate,
+        NSBackingStoreType, NSBitmapFormat, NSBitmapImageRep, NSCellImagePosition, NSColor,
+        NSColorSpace, NSDeviceRGBColorSpace, NSEvent, NSEventMask, NSImage, NSImageAlignment,
+        NSImageCacheMode, NSImageRep, NSImageScaling, NSImageView, NSMenu, NSMenuItem,
+        NSRunningApplication, NSScreenSaverWindowLevel, NSSquareStatusItemLength, NSStatusBar,
+        NSStatusItem, NSTextField, NSVariableStatusItemLength, NSView, NSWindow,
+        NSWindowCollectionBehavior, NSWindowStyleMask, NSWorkspace,
     };
     use objc2_application_services::{
         kAXTrustedCheckOptionPrompt, AXError, AXIsProcessTrusted, AXIsProcessTrustedWithOptions,
@@ -223,6 +223,16 @@ mod platform {
 
         // SAFETY: NSObjectProtocol has no additional implementation requirements.
         unsafe impl NSObjectProtocol for StatusMenuTarget {}
+
+        // SAFETY: AppKit retains only a weak delegate. The status menu owns
+        // this target on the main thread for the lifetime of the overlay.
+        unsafe impl NSApplicationDelegate for StatusMenuTarget {
+            #[unsafe(method(applicationShouldHandleReopen:hasVisibleWindows:))]
+            fn reopen_goose(&self, _sender:&NSApplication, _visible:bool)->bool {
+                self.ivars().configure_requested.set(true);
+                true
+            }
+        }
 
         impl StatusMenuTarget {
             // SAFETY: This selector is installed only on an NSMenuItem action and the sender is
@@ -596,6 +606,9 @@ mod platform {
             let _ = app.setActivationPolicy(NSApplicationActivationPolicy::Accessory);
             app.finishLaunching();
             let status_menu = StatusMenu::new(mtm)?;
+            app.setDelegate(Some(objc2::runtime::ProtocolObject::from_ref(
+                &*status_menu.target,
+            )));
 
             let display_infos = display_list()?;
             let primary_bounds = primary_bounds(&display_infos);
@@ -1119,32 +1132,43 @@ mod platform {
             let src_y = (clip.min.y - dirty.min.y).round() as isize;
             let src = pixmap.data();
 
-            for y in 0..self.height as usize {
-                let dst_row = unsafe { dst.add(y * dst_stride) };
-                unsafe { ptr::write_bytes(dst_row, 0, dst_stride) };
-                if y >= active_height as usize {
-                    continue;
-                }
-                let source_y = src_y + y as isize;
-                if source_y < 0 || source_y >= pixmap.height() as isize {
-                    continue;
-                }
-                let start_x = src_x.max(0) as usize;
-                let skipped = (start_x as isize - src_x).max(0) as usize;
-                if start_x >= pixmap.width() as usize || skipped >= active_width as usize {
-                    continue;
-                }
-                let copy_pixels =
-                    (active_width as usize - skipped).min(pixmap.width() as usize - start_x);
-                let src_offset = source_y as usize * src_stride + start_x * 4;
+            if active_width > self.width
+                || active_height > self.height
+                || dst_stride < self.width as usize * 4
+            {
+                return Err(io::Error::new(
+                    io::ErrorKind::InvalidInput,
+                    "invalid bitmap extent",
+                ));
+            }
+            let start = src_x.max(0) as usize;
+            let skipped = src_x.saturating_neg().max(0) as usize;
+            let count = (active_width as usize)
+                .saturating_sub(skipped)
+                .min((pixmap.width() as usize).saturating_sub(start));
+            let end = (skipped + count) * 4;
+            // AppKit owns a separate allocation with height complete rows. Initialize
+            // every byte exactly once, including padding and previously visible rows.
+            for y in 0..active_height as usize {
+                let source_y = src_y.saturating_add(y as isize);
                 unsafe {
+                    let row = dst.add(y * dst_stride);
+                    if count == 0 || !(0..pixmap.height() as isize).contains(&source_y) {
+                        ptr::write_bytes(row, 0, dst_stride);
+                        continue;
+                    }
+                    let offset = source_y as usize * src_stride + start * 4;
+                    ptr::write_bytes(row, 0, skipped * 4);
                     ptr::copy_nonoverlapping(
-                        src.as_ptr().add(src_offset),
-                        dst_row.add(skipped * 4),
-                        copy_pixels * 4,
+                        src.as_ptr().add(offset),
+                        row.add(skipped * 4),
+                        count * 4,
                     );
+                    ptr::write_bytes(row.add(end), 0, dst_stride - end);
                 }
             }
+            let used = active_height as usize * dst_stride;
+            unsafe { ptr::write_bytes(dst.add(used), 0, self.height as usize * dst_stride - used) };
             Ok(())
         }
 
@@ -1195,11 +1219,10 @@ mod platform {
             }
         }
 
-        pub fn active_drag(&mut self) -> io::Result<Option<ForeignWindowSnapshot>> {
-            let left_down = objc2_core_graphics::CGEventSource::button_state(
-                CGEventSourceStateID::CombinedSessionState,
-                CGMouseButton::Left,
-            );
+        pub fn active_drag(
+            &mut self,
+            left_down: bool,
+        ) -> io::Result<Option<ForeignWindowSnapshot>> {
             if !left_down {
                 self.drag.release();
                 return Ok(None);
@@ -1915,6 +1938,31 @@ mod platform {
                 .expect("second bytes");
             let second_bytes = unsafe { second_data.as_bytes_unchecked() };
             assert_eq!(&second_bytes[..4], &[201, 71, 13, 223]);
+        }
+
+        #[test]
+        fn clipped_copy_clears_both_margins_and_vacated_rows() {
+            let surface = BitmapSurface::new(8, 4).unwrap();
+            surface.copy_tight_rgba(&[255; 128]).unwrap();
+            let mut image = Pixmap::new(2, 1).unwrap();
+            image
+                .data_mut()
+                .copy_from_slice(&[12, 13, 14, 255, 65, 32, 1, 100]);
+            let clip = Rect::new(Vec2::new(-10.0, -2.0), Vec2::new(-6.0, 1.0));
+            let dirty = Rect::new(Vec2::new(-9.0, -1.0), Vec2::new(-7.0, 0.0));
+            surface
+                .copy_clipped_rgba(dirty, clip, &image, 4, 3)
+                .unwrap();
+            let stride = surface.rep.bytesPerRow() as usize;
+            let mut expected = vec![0; stride * 4];
+            expected[stride + 4..stride + 12].copy_from_slice(image.data());
+            assert_eq!(
+                unsafe { std::slice::from_raw_parts(surface.bitmap_data().unwrap(), stride * 4) },
+                expected
+            );
+            assert!(surface
+                .copy_clipped_rgba(dirty, clip, &image, 9, 3)
+                .is_err());
         }
 
         #[test]

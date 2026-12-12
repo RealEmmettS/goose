@@ -85,7 +85,7 @@ class DebianPackagingTests(unittest.TestCase):
                 self.assertEqual((staging / "DEBIAN" / phase).read_text(), preinst_text)
             self.assertIn("Pre-Depends: python3", control)
             desktop = (staging / "usr" / "share" / "applications" / "honk300.desktop").read_text()
-            self.assertIn("Exec=/usr/bin/goose settings", desktop)
+            self.assertIn("Exec=/usr/bin/goose\n", desktop)
             self.assertIn("Icon=honk300", desktop)
             self.assertIn("StartupWMClass=dev.emmetts.honk300.settings", desktop)
             identity = staging / "usr/share/applications/dev.emmetts.honk300.settings.desktop"

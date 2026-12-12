@@ -156,9 +156,8 @@ fn runtime_command(
     use std::process::Stdio;
 
     let mut command = std::process::Command::new(runtime);
-    if forwarded == [std::ffi::OsString::from("--settings")] {
-        command.arg("settings");
-    } else {
+    // The app shortcut takes the same start-and-show route as bare goose.
+    if forwarded != [std::ffi::OsString::from("--settings")] {
         command.arg("__windows-app-runtime").args(forwarded);
     }
     command

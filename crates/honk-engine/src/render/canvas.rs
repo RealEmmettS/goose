@@ -36,8 +36,9 @@ impl DamageCanvas {
         {
             let next = Pixmap::new(next_width, next_height)
                 .ok_or("could not allocate dirty overlay canvas")?;
-            self.pixmap = Some(next);
+            // A new tiny-skia Pixmap is already transparent.
             self.allocations += 1;
+            return Ok(self.pixmap.insert(next));
         }
         let canvas = self.pixmap.as_mut().ok_or("missing damage canvas")?;
         canvas.fill(Color::TRANSPARENT);

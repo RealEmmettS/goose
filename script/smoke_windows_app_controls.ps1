@@ -117,7 +117,7 @@ try {
             if ((Get-FileHash -LiteralPath $gui.Path).Hash.ToLowerInvariant() -ne $receipt.settings_app.sha256) { throw 'Unexpected GUI image' }
             if ([GooseAppIcons]::GetClassLongPtr($gui.MainWindowHandle,-14) -eq [IntPtr]::Zero) { throw 'The real settings window has no app icon' }
             $window=[Windows.Automation.AutomationElement]::FromHandle($gui.MainWindowHandle)
-            $field=[Windows.Automation.PropertyCondition]::new([Windows.Automation.AutomationElement]::NameProperty,'First wander (seconds)')
+            $field=[Windows.Automation.PropertyCondition]::new([Windows.Automation.AutomationElement]::NameProperty,'Start at login')
             do {
                 $loaded=$window.FindFirst([Windows.Automation.TreeScope]::Descendants,$field)
                 if($loaded) { break }

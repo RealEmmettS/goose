@@ -786,7 +786,7 @@ else
 [Desktop Entry]
 Type=Application
 Name=Goose
-Exec=$(desktop_exec_quote "$INSTALLED_BINARY") settings
+Exec=$(desktop_exec_quote "$INSTALLED_BINARY")
 Icon=$DEST/current/icon.png
 Terminal=false
 Categories=Utility;

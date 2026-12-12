@@ -5,7 +5,9 @@
 //! platform-free option structs consumed by the engine.
 
 mod editing;
+mod profiles;
 pub use editing::{config_path_identity, ConfigRevision, ConfigSnapshot};
+pub use profiles::{NamedProfile, ProfileChange};
 
 use honk_engine::{
     AppearanceOptions, CollectWindowCapabilities, CollectWindowOptions, FootMarkTiming,
@@ -730,6 +732,30 @@ impl Config {
         changes
     }
 
+    pub fn palette(&self) -> RenderPalette {
+        if self.behavior.use_custom_colors {
+            let d = RenderPalette::default();
+            let white = parse_hex_rgb(&self.colors.goose_white).unwrap_or(d.goose_white);
+            let orange = parse_hex_rgb(&self.colors.goose_orange).unwrap_or(d.goose_orange);
+            let outline = parse_hex_rgb(&self.colors.goose_outline).unwrap_or(d.goose_outline);
+            // Derive the V2 tones from the legacy three, then let explicit keys win.
+            let mut palette = RenderPalette::from_legacy(white, orange, outline);
+            let explicit = |v: &Option<String>| v.as_deref().and_then(parse_hex_rgb);
+            if let Some(c) = explicit(&self.colors.goose_shade) {
+                palette.goose_shade = c;
+            }
+            if let Some(c) = explicit(&self.colors.goose_wing) {
+                palette.goose_wing = c;
+            }
+            if let Some(c) = explicit(&self.colors.goose_orange_dark) {
+                palette.goose_orange_dark = c;
+            }
+            palette
+        } else {
+            RenderPalette::default()
+        }
+    }
+
     pub fn effective_options(&self, backend: BackendState, cli: CliOverrides) -> EffectiveOptions {
         let no_sound = cli.no_sound || !self.audio.enabled;
         let no_mouse_steal = cli.no_mouse_steal || self.safety.no_mouse_steal;
@@ -805,27 +831,7 @@ impl Config {
                 lifetime: self.mud.footmark_lifetime_seconds,
                 shrink_time: self.mud.footmark_shrink_seconds,
             },
-            palette: if self.behavior.use_custom_colors {
-                let d = RenderPalette::default();
-                let white = parse_hex_rgb(&self.colors.goose_white).unwrap_or(d.goose_white);
-                let orange = parse_hex_rgb(&self.colors.goose_orange).unwrap_or(d.goose_orange);
-                let outline = parse_hex_rgb(&self.colors.goose_outline).unwrap_or(d.goose_outline);
-                // Derive the V2 tones from the legacy three, then let explicit keys win.
-                let mut palette = RenderPalette::from_legacy(white, orange, outline);
-                let explicit = |v: &Option<String>| v.as_deref().and_then(parse_hex_rgb);
-                if let Some(c) = explicit(&self.colors.goose_shade) {
-                    palette.goose_shade = c;
-                }
-                if let Some(c) = explicit(&self.colors.goose_wing) {
-                    palette.goose_wing = c;
-                }
-                if let Some(c) = explicit(&self.colors.goose_orange_dark) {
-                    palette.goose_orange_dark = c;
-                }
-                palette
-            } else {
-                RenderPalette::default()
-            },
+            palette: self.palette(),
             mood: MoodOptions {
                 dynamic_moods: self.moods.dynamic_moods,
                 intensity: parse_mood_intensity(&self.moods.mood_intensity),
@@ -1256,6 +1262,7 @@ fn unknown_key_warning(text: &str) -> Option<String> {
         "safety",
         "platform",
         "lifecycle",
+        "profiles",
     ];
     for (key, item) in doc.as_table().iter() {
         if !root_allowed.contains(&key) {
@@ -1339,6 +1346,7 @@ fn known_section_keys(section: &str) -> &'static [&'static str] {
         "audio" => &["enabled", "honk", "bite", "mud", "pat"],
         "safety" => &["pause_on_fullscreen", "no_mouse_steal", "no_window_ride"],
         "platform" => &["wayland"],
+        "profiles" => &["saved"],
         "lifecycle" => &["autostart_on_login"],
         _ => &[],
     }

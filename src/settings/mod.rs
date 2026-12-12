@@ -4,7 +4,7 @@ mod launch;
 mod schema;
 use honk_config::{Config, ConfigError, ConfigRevision, ConfigSnapshot};
 use honk_control::{send_command, ControlCommand, ControlResponse, RuntimeStatus};
-pub(crate) use launch::launch;
+pub(crate) use launch::{launch, open_app};
 use serde::Deserialize;
 use serde_json::{json, Value};
 use std::{
@@ -30,6 +30,16 @@ struct Request {
 #[serde(tag = "op", rename_all = "snake_case", deny_unknown_fields)]
 enum Operation {
     Read {},
+    Preview {
+        revision: ConfigRevision,
+        patch: BTreeMap<String, Value>,
+    },
+    Profile {
+        revision: ConfigRevision,
+        action: ProfileAction,
+        index: usize,
+        name: String,
+    },
     Validate {
         revision: ConfigRevision,
         patch: BTreeMap<String, Value>,
@@ -41,6 +51,7 @@ enum Operation {
     Status {},
     Start {},
     Stop {},
+    Quit {},
     CheckUpdates {},
     Update {},
     KdeSetup {},
@@ -53,6 +64,15 @@ enum Operation {
     GnomeRemove {},
     PointerRequest {},
     PointerCancel {},
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "snake_case")]
+enum ProfileAction {
+    Apply,
+    Add,
+    Rename,
+    Delete,
 }
 
 pub(crate) fn run(path: Option<PathBuf>) -> Result<(), Error> {
@@ -118,6 +138,18 @@ fn execute(operation: Operation, path: &Path) -> Result<Value, Error> {
             &crate::install::prepare_config_autostart,
             &runtime_json,
         ),
+        Operation::Preview { revision, patch } => {
+            let (_, config) = edited(path, &revision, patch)?;
+            Ok(
+                json!({"preview":preview(&config)?, "message":"Preview updated. Save to apply your changes."}),
+            )
+        }
+        Operation::Profile {
+            revision,
+            action,
+            index,
+            name,
+        } => profile(path, revision, action, index, name),
         Operation::Validate { revision, patch } => {
             let (before, config) = edited(path, &revision, patch)?;
             Ok(
@@ -145,9 +177,14 @@ fn execute(operation: Operation, path: &Path) -> Result<Value, Error> {
             let message = honk_config_tui::start_from_config(path)?;
             Ok(json!({"message": message, "runtime": runtime_json()}))
         }
-        Operation::Stop {} => {
-            match send_command(ControlCommand::Stop)? {
-                ControlResponse::Ok => honk_control::wait_for_shutdown()?,
+        Operation::Stop {} | Operation::Quit {} => {
+            match send_command(ControlCommand::Stop) {
+                Ok(ControlResponse::Ok) => honk_control::wait_for_shutdown()?,
+                Err(e)
+                    if matches!(
+                        e.kind(),
+                        io::ErrorKind::NotFound | io::ErrorKind::ConnectionRefused
+                    ) => {}
                 response => return Err(format!("stop rejected: {response:?}").into()),
             }
             Ok(json!({"message": "Goose stopped.", "runtime": runtime_json()}))
@@ -173,6 +210,10 @@ fn read_settings(
     // so an unrelated edit cannot turn an obsolete login choice into new intent.
     let snapshot = ConfigSnapshot::load(path)?;
     let mut value = snapshot_json(&snapshot);
+    match names(path, &snapshot.revision) {
+        Ok(names) => value["profiles"] = names,
+        Err(e) => value["profile_error"] = json!(e.to_string()),
+    }
     value["runtime"] = runtime();
     value["integrations"] = crate::integrations::status();
     value["sway"] = crate::integrations::sway_status();
@@ -183,7 +224,79 @@ fn read_settings(
 
 fn snapshot_json(snapshot: &ConfigSnapshot) -> Value {
     json!({"version": env!("CARGO_PKG_VERSION"), "revision": snapshot.revision,
+        "preview":preview(&snapshot.config).ok(),
         "fields": schema::fields(&snapshot.config), "warning": snapshot.warning})
+}
+
+fn preview(config: &Config) -> Result<String, Error> {
+    use base64::Engine;
+    use honk_engine::{rig::Rig, Vec2};
+    let rig = Rig::update(Vec2::ZERO, 17., 0.5, 0.);
+    let pixmap = honk_engine::render::render_rig_scaled(
+        &rig,
+        Vec2::new(-64., -92.),
+        128.,
+        112.,
+        2.,
+        config.palette(),
+    )
+    .ok_or("Cannot allocate goose preview")?;
+    Ok(base64::engine::general_purpose::STANDARD.encode(pixmap.encode_png()?))
+}
+
+fn names(path: &Path, revision: &ConfigRevision) -> Result<Value, Error> {
+    Ok(json!(revision
+        .profiles(path)?
+        .into_iter()
+        .map(|p| p.name)
+        .collect::<Vec<_>>()))
+}
+
+// Built-ins occupy slots 0..3. Saved slots are valid only for the supplied file revision.
+fn profile(
+    path: &Path,
+    revision: ConfigRevision,
+    action: ProfileAction,
+    index: usize,
+    name: String,
+) -> Result<Value, Error> {
+    use honk_config::{NamedProfile, ProfileChange};
+    let (before, mut config) = edited(path, &revision, BTreeMap::new())?;
+    let slot = || index.checked_sub(3).ok_or("Select a saved profile.");
+    let change = match action {
+        ProfileAction::Add => ProfileChange::Add(Box::new(NamedProfile::capture(name, &config))),
+        ProfileAction::Rename => ProfileChange::Rename {
+            index: slot()?,
+            name,
+        },
+        ProfileAction::Delete => ProfileChange::Delete(slot()?),
+        ProfileAction::Apply => {
+            if index < 3 {
+                config.appearance.calm_goose = index == 0;
+                config.appearance.expressions = index != 0;
+                config.moods.dynamic_moods = index != 0;
+                config.moods.mood_intensity = ["calm", "normal", "spicy"][index].into();
+                config.audio.enabled = index != 0;
+                config.behaviors.on_hour_double_honk = index != 0;
+            } else {
+                revision
+                    .profiles(path)?
+                    .get(slot()?)
+                    .ok_or("Unknown profile.")?
+                    .apply(&mut config);
+            }
+            if before.config.lifecycle != config.lifecycle {
+                return Err("Profiles cannot change startup.".into());
+            }
+            return save_config(path, before, config, &|_| {
+                Err("Profiles cannot change startup.".into())
+            });
+        }
+    };
+    let revision = revision.change_profile(path, change)?;
+    Ok(
+        json!({"profiles":names(path,&revision)?,"revision":revision,"message":"Saved profiles updated."}),
+    )
 }
 
 fn edited(
@@ -217,11 +330,16 @@ fn apply_patch(config: &Config, patch: BTreeMap<String, Value>) -> Result<Config
 }
 
 fn restart_fields(before: &Config, after: &Config) -> Vec<&'static str> {
-    if before.platform.wayland != after.platform.wayland {
-        vec!["Use native Wayland"]
-    } else {
-        vec![]
-    }
+    before
+        .restart_required_changes(after)
+        .into_iter()
+        .filter_map(|key| {
+            schema::FIELDS
+                .iter()
+                .find(|f| f.key == key)
+                .map(|f| f.label)
+        })
+        .collect()
 }
 
 fn save(
@@ -231,6 +349,17 @@ fn save(
     reconcile: &dyn Fn(&Config) -> Result<(), String>,
 ) -> Result<Value, Error> {
     let (before, config) = edited(path, &revision, patch)?;
+    save_config(path, before, config, reconcile)
+}
+
+fn save_config(
+    path: &Path,
+    before: ConfigSnapshot,
+    config: Config,
+    reconcile: &dyn Fn(&Config) -> Result<(), String>,
+) -> Result<Value, Error> {
+    config.validate()?;
+    let revision = before.revision;
     let restart = restart_fields(&before.config, &config);
     let revision = config.save_if_revision(path, &revision)?;
     let mut warning = None;
@@ -324,6 +453,72 @@ fn runtime_status_json(result: io::Result<ControlResponse>) -> Value {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn preview_uses_the_draft_palette_without_changing_the_file() {
+        use base64::Engine;
+        let directory = tempfile::tempdir().unwrap();
+        let path = directory.path().join("config.toml");
+        let revision = ConfigRevision::read(&path).unwrap();
+        let result = execute(
+            Operation::Preview {
+                revision,
+                patch: BTreeMap::from([
+                    ("behavior.use_custom_colors".into(), json!(true)),
+                    ("colors.goose_white".into(), json!("#66aaee")),
+                ]),
+            },
+            &path,
+        )
+        .unwrap();
+        let encoded = result["preview"].as_str().unwrap();
+        assert_ne!(encoded, preview(&Config::default()).unwrap());
+        let png = base64::engine::general_purpose::STANDARD
+            .decode(encoded)
+            .unwrap();
+        let pixmap = honk_engine::tiny_skia::Pixmap::decode_png(&png).unwrap();
+        assert_eq!((pixmap.width(), pixmap.height()), (256, 224));
+        assert!(encoded.len() <= 32768 && !path.exists());
+        assert!(pixmap
+            .data()
+            .chunks_exact(4)
+            .any(|p| p == [102, 170, 238, 255]));
+    }
+
+    #[test]
+    fn presets_reload_config_with_revision_checks_and_keep_local_preferences() {
+        let directory = tempfile::tempdir().unwrap();
+        let path = directory.path().join("config.toml");
+        let mut initial = Config::default();
+        initial.lifecycle.autostart_on_login = true;
+        initial.appearance.reduced_motion = true;
+        initial.schedule.seasonal = true;
+        initial.safety.no_mouse_steal = true;
+        initial.save_atomic(&path).unwrap();
+        let revision = ConfigRevision::read(&path).unwrap();
+        profile(
+            &path,
+            revision.clone(),
+            ProfileAction::Add,
+            0,
+            "Focus".into(),
+        )
+        .unwrap();
+        assert!(profile(&path, revision, ProfileAction::Apply, 0, String::new()).is_err());
+        for (index, mood) in [(0, "calm"), (2, "spicy"), (1, "normal"), (3, "normal")] {
+            let revision = ConfigRevision::read(&path).unwrap();
+            let result =
+                profile(&path, revision, ProfileAction::Apply, index, String::new()).unwrap();
+            let saved = ConfigSnapshot::load(&path).unwrap();
+            assert_eq!(result["revision"], json!(saved.revision));
+            assert_eq!(saved.config.moods.mood_intensity, mood);
+            assert_eq!(saved.config.audio.enabled, index != 0);
+            assert_eq!(saved.config.lifecycle, initial.lifecycle);
+            assert_eq!(saved.config.safety, initial.safety);
+            assert_eq!(saved.config.schedule, initial.schedule);
+            assert!(saved.config.appearance.reduced_motion);
+        }
+    }
 
     #[test]
     fn gui_save_holds_the_revision_guard_during_login_reconciliation() {

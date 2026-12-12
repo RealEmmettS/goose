@@ -142,6 +142,10 @@ int main(int argc, const char *argv[]) {
             require([settings launchAndReturnError:&launchError], launchError.localizedDescription ?: @"Settings launch failed");
             application = AXUIElementCreateApplication(settings.processIdentifier);
             AXUIElementSetMessagingTimeout(application, 0.25);
+            waitForNode(@"Start at login", @"AXCheckBox");
+            waitForNode(@"Save profile", @"AXButton");
+            captureTree(@"home-tree.json");
+            press(@"General", @"AXButton");
             waitForNode(@"First wander (seconds)", @"AXButton");
             captureTree(@"general-tree.json");
             press(@"Appearance", @"AXButton");

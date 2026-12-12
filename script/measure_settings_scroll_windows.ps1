@@ -71,11 +71,11 @@ try {
         if($process.HasExited){throw 'Settings exited before opening.'}
         if($process.MainWindowHandle -ne [IntPtr]::Zero){
             $window=[Windows.Automation.AutomationElement]::FromHandle($process.MainWindowHandle)
-            if($null -ne (Find-Button 'First wander (seconds)')){break}
+            if($null -ne (Find-Button 'Save profile')){break}
         }
         Start-Sleep -Milliseconds 100
     } while([DateTime]::UtcNow -lt $deadline)
-    if($null -eq $window -or $null -eq (Find-Button 'First wander (seconds)')){throw 'Settings did not load.'}
+    if($null -eq $window -or $null -eq (Find-Button 'Save profile')){throw 'Settings did not load.'}
     $canvas=[GooseScrollNative]::Canvas($process.MainWindowHandle,$process.Id)
     $initial=[GooseScrollNative+Rect]::new()
     [GooseScrollNative]::GetWindowRect($process.MainWindowHandle,[ref]$initial)|Out-Null

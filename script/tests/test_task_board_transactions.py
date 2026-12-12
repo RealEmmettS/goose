@@ -18,7 +18,8 @@ class TaskBoardTransactions(unittest.TestCase):
         self.temp = tempfile.TemporaryDirectory()
         self.addCleanup(self.temp.cleanup)
         self.directory = Path(self.temp.name)
-        shutil.copy2(Path(__file__).resolve().parents[2] / '.tasks/board-server.mjs', self.directory)
+        for file in ('board-server.mjs', 'board-records.js'):
+            shutil.copy2(Path(__file__).resolve().parents[2] / '.tasks' / file, self.directory)
         (self.directory / 'tasks').mkdir()
         self.board = '# Tasks\n\n## Active\n- [ ] **Fixture task** #ab\n'
         (self.directory / 'TASKS.md').write_text(self.board)

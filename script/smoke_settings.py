@@ -112,11 +112,57 @@ def main() -> None:
         try:
             wait('name="Ready.')
             wait(f"publisher_pid={process.pid} ")
+            wait('name="Goose preview"')
+            capture("home")
+            click("Save profile")
+            automate("widget-action", "main-canvas", widget("Profile name", "textbox"), "set_text", "At work")
+            click("Save name")
+            wait('name="At work"')
+            capture("profile")
+            click("Quiet")
+            wait('name="Undo switch"')
+            assert not tomllib.loads(config.read_text(encoding="utf-8"))["audio"]["enabled"]
+            click("Undo switch")
+            wait(r'role=text name="Saved\.')
+            assert tomllib.loads(config.read_text(encoding="utf-8"))["audio"]["enabled"]
+            click("Sound", "switch")
+            click("Playful")
+            wait('name="Discard and switch"')
+            capture("switch-dialog")
+            click("Keep editing")
+            wait('name="Unsaved changes"')
+            click("Quiet")
+            click("Discard and switch")
+            wait('name="Undo switch"')
+            assert not tomllib.loads(config.read_text(encoding="utf-8"))["audio"]["enabled"]
+            click("At work")
+            wait('name="Saved\\.')
+            assert tomllib.loads(config.read_text(encoding="utf-8"))["audio"]["enabled"]
+            click("Rename")
+            automate("widget-action", "main-canvas", widget("Profile name", "textbox"), "set_text", "Focus")
+            click("Save name")
+            wait('name="Focus"')
+            click("Delete")
+            click("Delete profile")
+            wait('name="Saved profiles updated.')
+            assert not tomllib.loads(config.read_text(encoding="utf-8")).get("profiles", {}).get("saved")
             for page in ("General", "Appearance", "Behavior", "Sound & manners", "Platform & status"):
                 click(page)
                 wait('role=text name="' + re.escape(page) + '"')
                 capture(page.split()[0].lower())
             click("Appearance")
+            saved_file = config.read_bytes()
+            click("Custom colors", "switch")
+            wait('name="Preview updated.')
+            click("Body color")
+            automate("widget-action", "main-canvas", widget("Body color", "textbox"), "set_text", "#92c8ee")
+            click("Apply to draft")
+            wait('name="Preview updated.')
+            assert config.read_bytes() == saved_file
+            capture("draft-palette")
+            click("Reload saved settings")
+            click("Discard and reload")
+            wait('name="Ready.')
             click("Expressive reactions", "switch")
             click("Save & apply")
             wait(r'role=text name="Saved\.')
@@ -208,7 +254,7 @@ def main() -> None:
                 "ok": True, "binary": str(binary), "network": args.network,
                 "lifecycle": args.lifecycle,
                 "lifecycle_cycles": lifecycle_cycles,
-                "checks": ["five-pages", "save-readback", "comment-preservation", "revision-conflict",
+                "checks": ["six-pages", "profile-switch", "profile-management", "undo", "dirty-switch", "draft-palette", "goose-preview", "save-readback", "comment-preservation", "revision-conflict",
                            "keep-draft", "discard-reload", "numeric-validation", "keyboard-input",
                            "modal-layout", "scale-two", "largest-dirty-page", "no-dispatch-errors"],
                 "pixels": "Native SDK retained-scene renderer"

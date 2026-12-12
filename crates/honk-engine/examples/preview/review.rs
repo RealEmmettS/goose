@@ -12,7 +12,7 @@ use std::{fs, path::Path};
 const CELL: u32 = 128;
 const COLS: u32 = 12;
 const COUNT: u32 = 120;
-const ANCHOR: Vec2 = Vec2 { x: 60.0, y: 93.0 };
+const ANCHOR: Vec2 = Vec2 { x: 64.0, y: 99.0 };
 const SEQUENCES: [&str; 15] = [
     "walk",
     "walk-front",
@@ -30,6 +30,46 @@ const SEQUENCES: [&str; 15] = [
     "anticipation",
     "reduced-motion",
 ];
+
+/// Export the real edge choreography at 60 fps. No desktop capture or OS input.
+/// Example: ffmpeg -framerate 60 -i frame-%04d.png -pix_fmt yuv420p walk.mp4
+pub fn lifecycle(out: &str) {
+    let out = Path::new(out);
+    fs::create_dir_all(out).unwrap();
+    let mut world = (0..256)
+        .map(|seed| World::new(Rect::new(Vec2::ZERO, Vec2::new(432., 240.)), seed))
+        .find(|world| world.goose.position.x < 0.)
+        .expect("left edge entrance");
+    assert!(world.visual_bounds().is_none());
+    let mut ended = None;
+    for i in 0..1800 {
+        if i == 240 {
+            world.poke(honk_engine::PokeAction::Honk);
+        }
+        if i == 330 {
+            world.request_graceful_exit();
+        }
+        world.tick();
+        world.tick();
+        world.take_sounds();
+        let image = render_rig_scaled(
+            &world.pose().primary,
+            Vec2::ZERO,
+            432.,
+            240.,
+            2.,
+            world.render_palette(),
+        )
+        .unwrap();
+        image
+            .save_png(out.join(format!("frame-{i:04}.png")))
+            .unwrap();
+        if world.graceful_exit_complete() && i >= *ended.get_or_insert(i) + 18 {
+            return;
+        }
+    }
+    panic!("goose did not finish walking out");
+}
 
 pub fn export(out: &str) {
     let out = Path::new(out);
@@ -210,7 +250,7 @@ pub fn export(out: &str) {
             .replace("HEADING_IMAGES", &headings),
     )
     .unwrap();
-    fs::write(out.join("README.md"), "# Actual renderer development preview\n\nOpen index.html to play, pause, scrub, and inspect at 100/150/200 percent on light/dark backgrounds. PNG sheets: 120 frames, 30fps, 12 columns, 256px cells displayed at 128 CSS pixels. Heading PNGs: 512px cells displayed at 128 CSS pixels. Ground anchor: 60,93 world units in every cell. manifest.json records travel for the contact ruler.\n\nEvery named pose and heading also has an editable SVG. Individual motion frames are svg/<sequence>-000.svg through -119.svg. These are the same paths, colors, opacity, strokes and drawing order emitted by the production projected renderer; they contain no embedded raster, fonts, scripts or external resources. The shared rig and geometry remain authoritative. These are development exports, not public release or native desktop acceptance.\n").unwrap();
+    fs::write(out.join("README.md"), "# Actual renderer development preview\n\nOpen index.html to play, pause, scrub, and inspect at 100/150/200 percent on light/dark backgrounds. PNG sheets: 120 frames, 30fps, 12 columns, 256px cells displayed at 128 CSS pixels. Heading PNGs: 512px cells displayed at 128 CSS pixels. Ground anchor: 64,99 world units in every cell. manifest.json records travel for the contact ruler.\n\nEvery named pose and heading also has an editable SVG. Individual motion frames are svg/<sequence>-000.svg through -119.svg. These are the same paths, colors, opacity, strokes and drawing order emitted by the production projected renderer; they contain no embedded raster, fonts, scripts or external resources. The shared rig and geometry remain authoritative. These are development exports, not public release or native desktop acceptance.\n").unwrap();
     println!("wrote actual renderer motion review to {}", out.display());
 }
 
@@ -272,11 +312,15 @@ fn delivery_frames(initial_y: f32, delay: usize) -> Vec<Rig> {
             world.set_collect_window_snapshot(native);
         }
         frames.push(world.goose.rig);
-        if typed_at.is_some_and(|typed| tick >= typed + COUNT as usize * 2) {
+        if typed_at.is_some_and(|typed: usize| {
+            tick >= typed.saturating_sub(COUNT as usize * 2) + COUNT as usize * 4
+        }) {
             break;
         }
     }
-    let start = typed_at.expect("native-height delivery did not complete") - COUNT as usize * 2;
+    let start = typed_at
+        .expect("native-height delivery did not complete")
+        .saturating_sub(COUNT as usize * 2);
     (0..COUNT as usize)
         .map(|frame| frames[start + frame * 4])
         .collect()

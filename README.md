@@ -37,13 +37,18 @@ Fresh macOS and Linux installs from Terminal go into your account and need no `s
 
 ## Let the goose out
 
-Open **Goose** and choose **Start goose**. Try **Calm movements** or **Seasonal effects** under **Appearance**. **Start at login** is off by default. Choose **Stop goose** to send it walking offscreen. Goose leaves terminal windows, VS Code, and Codex alone.
+Open **Goose** to see it walk in and bring up **Home**. Close settings to leave it running. **Stop goose** walks it offscreen and keeps the controls open. **Quit Goose** sends it home and closes settings. **Start at login** stays off until you turn it on. Goose leaves terminal windows, VS Code, and Codex alone.
+
+Choose **Quiet**, **Everyday**, or **Playful** to switch immediately. **Save profile** remembers your current saved preferences. If you have edits open, you can keep editing or discard them before switching. **Undo switch** restores the previous preferences until your next edit. Startup, desktop access, safety, reduced motion and seasonal choices stay with your device.
+
+On Mac, use the sidebar to find **Appearance** and preview custom colors. Press **⌘S** to save, **⌘W** to close settings or **⌘Q** to quit Goose.
 
 On macOS, desktop pranks require Accessibility permission. The goose waits at the edge of the screen until permission is granted. On Linux, X11 and XWayland have the broadest support. Native Wayland is opt-in and offers fewer pranks. See the [Linux desktop guide](docs/wayland-integrations.md) or the [experimental Raspberry Pi guide](docs/raspberry-pi.md).
 
 | Command | What it does |
 | --- | --- |
-| `goose` | Open the graphical controls |
+| `goose` | Start Goose and open Home |
+| `goose settings` | Open controls without starting Goose |
 | `goose start` | Start the goose directly |
 | `goose do honk` | Ask the goose to honk |
 | `goose stop` | Send the goose walking offscreen |

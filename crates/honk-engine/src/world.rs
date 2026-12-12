@@ -35,6 +35,9 @@ use std::collections::VecDeque;
 /// Distance travelled per full walking-gait cycle (radians of `gait_phase` per `TAU`).
 const GAIT_CYCLE_DISTANCE: f32 = 22.0;
 const SECOND_HOURLY_HONK_DELAY: f64 = 0.35;
+// Stage beyond the tallest projected pose, independently of the destination.
+// A shorter hidden approach leaves the full on-screen walk intact.
+const ENTRY_CLEARANCE: f32 = 112.0;
 const LIFECYCLE_EDGE_MARGIN: f32 = 220.0;
 const LIFECYCLE_EDGE_INSET: f32 = 56.0;
 const USER_CLOSE_REACTION_PROBABILITY: f64 = 0.30;
@@ -136,7 +139,7 @@ impl World {
         let target =
             layout.clamp_point(boundary + edge.direction().inward() * LIFECYCLE_EDGE_MARGIN);
         (
-            boundary + edge.direction().outward() * LIFECYCLE_EDGE_MARGIN,
+            boundary + edge.direction().outward() * ENTRY_CLEARANCE,
             target,
         )
     }

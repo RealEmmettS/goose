@@ -123,7 +123,12 @@ pub(super) fn paint_goose(
         d.fill(&web, pal.goose_orange);
     }
     let tail_base = rig.body_center + local(-18.0, 0.0, 2.0);
-    let tail_tip = rig.body_center + local(-31.0, 0.0, 8.0 + rig.tail_flick * 5.0);
+    let tail_tip = rig.body_center
+        + local(
+            -31.0,
+            0.0,
+            3.0 + f.x.abs() * (7.0 + rig.tail_flick * 5.0 + rig.rush * 3.0),
+        );
     let tail = d.path(&[
         tail_base + Vec2::new(0.0, -7.0),
         tail_base + local(-5.0, 0.0, 5.0),
@@ -139,16 +144,19 @@ pub(super) fn paint_goose(
     let body_rx = (25.5_f32.powi(2) * f.x * f.x + 18.0_f32.powi(2) * f.y * f.y).sqrt();
     let body_ry = 19.5 + f.y.abs() * 1.0 + rig.breath * 0.25;
     let body = d.oval(rig.body_center, body_rx, body_ry);
+    // Keep cross-sections thick even when the charge stretches the spine
+    // almost horizontally. The side vector rotates continuously with heading.
+    let bend = 5.8 * rig.rush * f.x;
     let neck = d.path(&[
         rig.neck_base + Vec2::new(-8.4, 2.0),
-        rig.neck_c1 + Vec2::new(-6.6, 0.0),
-        rig.neck_c2 + Vec2::new(-6.8, 0.0),
+        rig.neck_c1 + Vec2::new(-6.6, -bend),
+        rig.neck_c2 + Vec2::new(-6.8, -bend),
         rig.neck_head + Vec2::new(-7.5, 0.0),
         rig.neck_head,
         rig.neck_head,
         rig.neck_head + Vec2::new(7.5, 0.0),
-        rig.neck_c2 + Vec2::new(6.8, 0.0),
-        rig.neck_c1 + Vec2::new(7.4, 0.0),
+        rig.neck_c2 + Vec2::new(6.8, bend),
+        rig.neck_c1 + Vec2::new(7.4, bend),
         rig.neck_base + Vec2::new(10.0, 2.0),
         rig.neck_base,
         rig.neck_base,
@@ -179,12 +187,27 @@ pub(super) fn paint_goose(
             continue;
         }
         let center = rig.body_center + local(-2.0, sign * 14.0, 0.0);
-        let p = |a, b| center + local(a, 0.0, b);
+        let p = |a: f32, b: f32| {
+            let spread = rig.wing_lift * (11.0 - a) / 27.0;
+            let feather_width = f.y.abs() * (b - 2.0) * (0.32 + rig.wing_lift * 0.25);
+            center
+                + local(
+                    a - spread * 6.0,
+                    sign * (spread * 11.0 + feather_width),
+                    b + spread * 20.0,
+                )
+        };
         let wing_path = d.path(&[
             p(11.0, 5.0),
             p(5.0, 9.0),
             p(-9.0, 9.0),
-            p(-16.0, 3.0),
+            p(-17.0, 4.5),
+            p(-16.0, 1.8),
+            p(-15.0, 0.5),
+            p(-12.0, -0.2),
+            p(-13.5, -0.8),
+            p(-14.5, -0.8),
+            p(-15.6, -0.5),
             p(-13.0, -4.0),
             p(4.0, -10.0),
             p(11.0, 5.0),
@@ -216,7 +239,8 @@ pub(super) fn paint_goose(
     let center = d.pt(beak(0.0, 15.0, -2.0));
     let xx = 64.0 * f.x * f.x + 36.0 * f.y * f.y;
     let yy = (64.0 * f.y * f.y + 36.0 * f.x * f.x) * 0.45 * 0.45 + 2.8 * 2.8;
-    let xy = (64.0 - 36.0) * 0.45 * f.x * f.y;
+    let xy = (64.0 - 36.0) * 0.45 * f.x * f.y - 64.0 * f.x * rig.head_tilt;
+    let yy = yy + 64.0 * rig.head_tilt * (rig.head_tilt - 0.9 * f.y);
     let angle = 0.5 * (2.0 * xy).atan2(xx - yy);
     let spread = ((xx - yy).powi(2) + 4.0 * xy * xy).sqrt();
     let rx = ((xx + yy + spread) * 0.5).sqrt() * scale;
@@ -233,12 +257,12 @@ pub(super) fn paint_goose(
             center.y,
         ))
         .unwrap();
-    let jaw_drop = rig.beak_open * 4.5;
+    let jaw_drop = rig.beak_open * 6.5;
     if jaw_drop > 0.05 {
         let mouth = d.oval(
-            rig.snout_center + Vec2::new(0.0, jaw_drop * 0.6),
+            rig.snout_center + Vec2::new(0.0, jaw_drop * 0.46),
             4.5 + f.x.abs() * 4.0,
-            1.4 + jaw_drop * 0.55,
+            1.4 + jaw_drop * 0.78,
         );
         d.fill(&mouth, (86, 46, 29));
         let lower = d.oval(
@@ -258,10 +282,10 @@ pub(super) fn paint_goose(
         if visibility <= 0.0 {
             continue;
         }
-        let eye = rig.neck_head + local(4.0, sign * 8.2, 4.5);
+        let eye = rig.neck_head + local(4.0, sign * 8.2, 4.2 - rig.head_tilt * 4.0);
         let c = d.pt(eye);
         let alpha = (visibility.min(1.0) * 255.0) as u8;
-        if rig.pleased > 0.25 {
+        if rig.pleased > 0.25 || rig.beak_open > 0.76 {
             let mut p = PathBuilder::new();
             p.move_to(c.x - 1.8 * scale, c.y + 0.5 * scale);
             p.quad_to(c.x, c.y - 1.8 * scale, c.x + 1.8 * scale, c.y + 0.5 * scale);
@@ -275,10 +299,19 @@ pub(super) fn paint_goose(
             ellipse(
                 d.pixels,
                 c,
-                1.6 * scale,
+                1.8 * scale,
                 (1.9 * (1.0 - rig.blink)).max(0.3) * scale,
                 &paint((31, 36, 34), alpha),
             );
+            let focus = rig.rush.max(rig.anticipation);
+            if focus > 0.05 {
+                d.segment(
+                    eye + local(-2.4, sign * 2.2 * f.y.abs(), 2.5 + focus),
+                    eye + local(2.2, -sign * 2.2 * f.y.abs(), 2.5 - focus),
+                    mix(pal.goose_white, (31, 36, 34), focus),
+                    1.0,
+                );
+            }
             if rig.blink < 0.5 {
                 disc(
                     d.pixels,

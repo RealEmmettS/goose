@@ -122,6 +122,7 @@ mod native {
         worker: Worker,
         application: Option<Retained<NSRunningApplication>>,
         generation: u64,
+        last_identity_check: Option<Instant>,
         _main_thread: MainThreadMarker,
     }
 
@@ -134,12 +135,15 @@ mod native {
                 worker: Worker::new(query)?,
                 application: None,
                 generation: 0,
+                last_identity_check: None,
                 _main_thread: mtm,
             })
         }
 
         pub fn poll(&mut self) -> (PresenceSnapshot, PresenceStatus) {
-            let observation = self.observe();
+            // The overlay's event-pump autorelease pool has already drained.
+            // Bound transient workspace and identity objects to this observation.
+            let observation = objc2::rc::autoreleasepool(|_| self.observe());
             let fullscreen = observation
                 .map(|_| CapabilityStatus::Supported)
                 .unwrap_or_else(|state| state);
@@ -167,14 +171,32 @@ mod native {
             // cross into the worker. A changed or terminated app withdraws old data.
             let current = NSWorkspace::sharedWorkspace()
                 .frontmostApplication()
-                .filter(|app| !app.isTerminated() && app.processIdentifier() > 0);
+                .filter(|app| app.processIdentifier() > 0);
+            // Dynamic AppKit properties may require synchronous IPC. Follow
+            // focus and trust on every poll, but validate the same PID at
+            // the cadence of its AX worker. Worker freshness is independent.
+            if let (Some(current), Some(previous), Some(last)) =
+                (&current, &self.application, self.last_identity_check)
+            {
+                if last.elapsed() < SAMPLE_INTERVAL
+                    && current.processIdentifier() == previous.processIdentifier()
+                {
+                    return self.worker.poll(Some(Target {
+                        pid: current.processIdentifier(),
+                        generation: self.generation,
+                    }));
+                }
+            }
+            self.last_identity_check = Some(Instant::now());
+            let current = current.filter(|app| !app.isTerminated());
             let Some(current) = current else {
                 self.application = None;
                 self.worker.poll(None).ok();
                 return Err(CapabilityStatus::Unprobed);
             };
             let unchanged = self.application.as_ref().is_some_and(|previous| {
-                !previous.isTerminated() && previous.isEqual(Some(&current))
+                std::ptr::eq(&**previous, &*current)
+                    || (previous.isEqual(Some(&current)) && !previous.isTerminated())
             });
             if !unchanged {
                 self.generation = self.generation.wrapping_add(1);

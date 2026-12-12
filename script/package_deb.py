@@ -127,7 +127,7 @@ def build_package_tree(
         "Type=Application\n"
         "Name=Goose\n"
         "Comment=Desktop goose for your screen\n"
-        "Exec=/usr/bin/goose settings\n"
+        "Exec=/usr/bin/goose\n"
         "Icon=honk300\n"
         "Terminal=false\n"
         "Categories=Utility;Game;\n"

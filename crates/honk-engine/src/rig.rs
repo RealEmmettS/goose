@@ -35,6 +35,8 @@ pub struct Rig {
     pub beak_open: f32,
     pub pleased: f32,
     pub anticipation: f32,
+    pub rush: f32,
+    pub wing_lift: f32,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -89,6 +91,7 @@ pub struct RigAnim {
     anticipation_target: f32,
     lean: f32,
     last_speed: f32,
+    rush: f32,
     expressions: bool,
     reduced_motion: bool,
 }
@@ -108,6 +111,7 @@ impl RigAnim {
             anticipation_target: 0.0,
             lean: 0.0,
             last_speed: 0.0,
+            rush: 0.0,
             expressions: true,
             reduced_motion: false,
         }
@@ -175,7 +179,7 @@ impl RigAnim {
         self.breath_phase = (self.breath_phase + dt * std::f32::consts::TAU * 0.48)
             .rem_euclid(std::f32::consts::TAU);
         self.tail_flick *= (-dt / 0.18).exp();
-        self.honk = (self.honk - dt / 0.22).max(0.0);
+        self.honk = (self.honk - dt / 0.34).max(0.0);
         self.pleased = (self.pleased - dt / 1.1).max(0.0);
         let decoration = if self.expressions && !self.reduced_motion {
             1.0
@@ -189,8 +193,19 @@ impl RigAnim {
         // The body rises over the supporting leg during recovery. A stopped goose has
         // no free-running gait wave; both feet and body settle together.
         let lift = poses[0].lift.max(poses[1].lift);
-        let bob = lift * 0.30 + breath * 0.24;
-        let weight = (poses[0].lift - poses[1].lift) * 0.14;
+        // Transfer weight over the supporting leg. No free-running sine wave
+        // can shift a planted foot or keep the torso waddling after a stop.
+        let bob = lift * (0.30 + 0.07 * decoration) + breath * 0.38;
+        let weight = (poses[0].lift - poses[1].lift) * (0.14 + 0.18 * decoration);
+        let target = ((input.speed - 125.0) / 245.0).clamp(0.0, 1.0);
+        self.rush += (target - self.rush) * ease;
+        let rush = self.rush * decoration;
+        // Snap up with the sound, then ease the jaw and wings back over a
+        // longer release. Exact zero at rest avoids a persistent expression.
+        let call_phase = ((1.0 - self.honk) * 3.0).min(1.5 * self.honk);
+        let beak_open = call_phase * (2.0 - call_phase) * expressions;
+        let call = beak_open * decoration;
+        let wing_lift = (call + 0.18 * rush + 0.09 * self.lean.abs() * decoration).min(1.0);
         let projected = |f: f32, side: f32, up: f32| input.center + project(forward, f, side, up);
         let neck = self.neck * self.neck * (3.0 - 2.0 * self.neck);
         let lean = self.lean * 2.0 * decoration;
@@ -199,17 +214,21 @@ impl RigAnim {
         // Keep the rounded belly above the webbed feet through front/rear stance.
         // This is anatomical clearance, shared by the body and neck, not an offset
         // applied to the planted foot contacts.
-        let body_center = projected(-2.0 + lean, weight, 28.0 + bob);
+        let body_center = projected(-2.0 + lean, weight, 28.0 + bob + 1.2 * call);
         let neck_base = projected(10.0 + lean, weight, 35.0 + bob);
-        let head_tilt = (self.lean * 0.10 + anticipation * 0.13 - pleased * 0.08) * decoration;
+        let head_tilt =
+            (self.lean * 0.095 + anticipation * 0.13 - pleased * 0.11 - call * 0.41) * decoration;
+        // Tuck before a dash, stretch low at speed, then lift the chin for
+        // the honk. Derive the interaction anchors from this same spine.
         let neck_head = projected(
-            18.0 + neck * 3.0 + anticipation * 3.0 + lean,
-            weight + pleased * 1.3 * decoration,
-            57.0 + neck * 11.0 + bob + pleased * 1.3,
+            18.0 + neck * 3.0 + anticipation * 3.0 + lean + 16.0 * rush - 4.0 * call,
+            weight * 0.65 + pleased * 2.0 * decoration,
+            57.0 + neck * 11.0 + bob * 0.58 + pleased * 1.3 + call * 5.0
+                - rush * (14.0 + neck * 6.0)
+                - anticipation * 2.5 * decoration,
         );
-        let neck_c1 = neck_base + project(forward, -2.0, 0.0, 10.0);
-        let neck_c2 = neck_head + project(forward, -4.0, 0.0, -9.0);
-        let beak_open = (self.honk * std::f32::consts::PI).sin().max(0.0) * expressions;
+        let neck_c1 = neck_base + project(forward, -4.0 + rush * 11.0, 0.0, 12.0 - rush * 4.0);
+        let neck_c2 = neck_head + project(forward, -7.0 - rush * 4.0, 0.0, -10.0 + rush * 7.0);
         let primary = Rig {
             ground: input.center,
             forward,
@@ -233,6 +252,8 @@ impl RigAnim {
             beak_open,
             pleased,
             anticipation,
+            rush,
+            wing_lift,
         };
         GoosePose { primary }
     }
@@ -265,6 +286,8 @@ impl Rig {
         let mut max = self.body_center + Vec2::new(35.0, 26.0);
         for (point, radius) in [
             (self.neck_head, 17.0),
+            (self.neck_c1, 11.0),
+            (self.neck_c2, 11.0),
             (self.beak_tip, 12.0),
             (self.neck_base, 12.0),
             (self.feet.left, 13.0),
@@ -350,6 +373,34 @@ mod tests {
         let pose = anim.update(&input).primary;
         assert_eq!((pose.beak_open, pose.pleased), (0.0, 0.0));
     }
+    #[test]
+    fn charge_lowers_the_reach_and_honk_raises_the_wings_without_moving_contacts() {
+        let mut anim = RigAnim::new(Vec2::ZERO, 0.0);
+        let mut input = RigInput::static_pose(Vec2::ZERO, 0.0, 1.0);
+        let idle = anim.update(&input).primary;
+        input.speed = 400.0;
+        input.dt = DT;
+        for _ in 0..90 {
+            anim.update(&input);
+        }
+        let fast = anim.update(&input).primary;
+        assert!(
+            fast.beak_tip.x > idle.beak_tip.x + 12.0 && fast.beak_tip.y > idle.beak_tip.y + 12.0
+        );
+        let mut silent = anim.clone();
+        anim.flick_tail();
+        for _ in 0..13 {
+            anim.update(&input);
+            silent.update(&input);
+        }
+        let honk = anim.update(&input).primary;
+        assert!(honk.wing_lift > 0.9 && honk.beak_tip.y < fast.beak_tip.y - 10.0);
+        assert_eq!(honk.feet_pose, silent.update(&input).primary.feet_pose);
+        anim.set_expression_options(true, true);
+        let calm = anim.update(&input).primary;
+        assert_eq!((calm.rush, calm.wing_lift), (0.0, 0.0));
+    }
+
     #[test]
     fn blink_closes_and_reopens() {
         let mut anim = RigAnim::new(Vec2::ZERO, 0.0);

@@ -4,15 +4,16 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>TASKS / SHAUGHV</title>
+  <script src="./board-records.js"></script>
   <script src="./board-config.js"></script>
   <link rel="icon" type="image/svg+xml" href="https://cdn.shaughv.com/brand/shaughv/favicons/SHAUGHV-Favicon-Dark.svg" media="(prefers-color-scheme: light)">
   <link rel="icon" type="image/svg+xml" href="https://cdn.shaughv.com/brand/shaughv/favicons/SHAUGHV-Favicon-Light.svg" media="(prefers-color-scheme: dark)">
   <link rel="preconnect" href="https://cdn.shaughv.com" crossorigin>
-  <!-- SHAUGHV fonts: bundled Makira (reading/action) + Gail Rock (state/metadata). -->
-  <link rel="stylesheet" href="./vendor/fonts.css">
-  <script defer src="./vendor/animated-brand-mark.js"></script>
-  <script defer src="./vendor/shaughv-loader.js"></script>
+  <!-- SHAUGHV fonts: Makira titles, Geist interface text, and Geist Mono metadata. -->
+  <link rel="stylesheet" href="./vendor/fonts.css?v=aaf73a8b331a">
+  <script defer src="./vendor/animated-brand-mark.js?v=5a26d999e385"></script>
   <script defer src="./vendor/anime.min.js"></script>
+  <script defer src="./vendor/shaughv-loader.js?v=9388d150e46a"></script>
   <script>
     (function () {
       var preference = 'system';
@@ -29,78 +30,95 @@
   <link rel="stylesheet" href="./dashboard.css">
 </head>
 <body>
-  <a class="skip-link" href="#tasksPanel">Skip to workspace</a>
-  <header>
-    <div class="header-left">
-      <shaughv-mark class="brand-mark" data-icon-only data-static aria-label="SHAUGHV"></shaughv-mark>
-      <div class="project-heading">
-        <div class="eyebrow">SHAUGHV / workspace</div>
-        <h1 id="appTitle" class="app-title">Tasks</h1>
+  <shaughv-cursor color="var(--accent)"></shaughv-cursor>
+  <div class="workspace">
+    <a class="skip-link" href="#tasksPanel">Skip to workspace</a>
+    <header>
+      <div class="header-left">
+        <shaughv-mark class="brand-mark" data-icon-only data-static aria-label="SHAUGHV"></shaughv-mark>
+        <div class="project-heading">
+          <div class="eyebrow">Project workspace</div>
+          <h1 id="appTitle" class="app-title">Tasks</h1>
+        </div>
       </div>
-    </div>
-    <label class="theme-control"><span>Appearance</span>
-      <select id="themeToggle" aria-label="Appearance"><option value="system">System</option><option value="light">Light</option><option value="dark">Dark</option></select>
-    </label>
-  </header>
-  <nav class="workspace-toolbar" aria-label="Workspace">
-    <div class="toolbar-start">
-      <div class="view-toggle" id="mainTabToggle">
-        <button id="tasksTabBtn" class="active" aria-pressed="true">Tasks</button><button id="memoryTabBtn" aria-pressed="false">Memory</button>
+      <div class="header-actions">
+        <button id="projectBrief" hidden>Agent brief</button>
+        <label class="theme-control"><span class="appearance-label">Appearance</span>
+        <select id="themeToggle" aria-label="Appearance"><option value="system">System</option><option value="light">Light</option><option value="dark">Dark</option></select>
+        </label>
       </div>
-      <div class="view-toggle" id="taskViewToggle" aria-label="Task layout">
-        <button id="boardViewBtn" class="active" aria-pressed="true">Board</button><button id="listViewBtn" aria-pressed="false">List</button>
+    </header>
+    <nav class="workspace-toolbar" aria-label="Workspace">
+      <div class="toolbar-start">
+        <div class="view-toggle" id="mainTabToggle">
+          <button id="tasksTabBtn" class="active" aria-pressed="true">Tasks</button><button id="memoryTabBtn" aria-pressed="false">Memory</button>
+        </div>
+        <div class="view-toggle" id="taskViewToggle" aria-label="Task layout">
+          <button id="boardViewBtn" class="active" aria-pressed="true">Board</button><button id="listViewBtn" aria-pressed="false">List</button>
+        </div>
       </div>
-    </div>
-    <div class="toolbar-end buttons">
-      <button id="openTaskBtn">Select File</button><button id="openMemoryBtn" style="display:none">Open Folder</button>
-      <button id="saveBtn" class="primary" disabled style="display:none">Save</button>
-    </div>
-  </nav>
+      <div class="toolbar-end buttons">
+        <button id="openTaskBtn">Select File</button><button id="openMemoryBtn" style="display:none">Open Folder</button>
+        <button id="saveBtn" class="primary" disabled style="display:none">Save</button>
+      </div>
+    </nav>
 
-  <!-- TASKS TAB PANEL -->
-  <main class="tab-panel active" id="tasksPanel" tabindex="-1">
-    <div class="task-tools" id="taskTools" hidden>
-      <div class="task-search"><label class="sr-only" for="taskSearch">Search tasks</label><input id="taskSearch" type="search" placeholder="Search tasks, people, or #id" autocomplete="off" aria-keyshortcuts="/"></div>
-      <label class="sr-only" for="taskFilter">Show tasks</label>
-      <select id="taskFilter"><option value="all">All tasks</option><option value="open">Open</option><option value="active">Active</option><option value="blocked">Blocked</option><option value="completed">Completed</option></select>
-      <label class="sr-only" for="ownerFilter">Filter by owner</label><select id="ownerFilter"><option value="">All owners</option></select>
-      <button id="newTaskBtn" class="primary" aria-expanded="false" aria-controls="taskComposer" aria-keyshortcuts="n">New task</button>
-    </div>
-    <form class="task-composer" id="taskComposer" hidden>
-      <label class="sr-only" for="newTaskTitle">New task title</label><input id="newTaskTitle" placeholder="What needs to be done?" required autocomplete="off">
-      <label class="sr-only" for="newTaskSection">New task status</label><select id="newTaskSection"></select>
-      <button type="submit" class="primary">Add task</button><button type="button" id="cancelNewTask">Cancel</button>
-      <span id="newTaskContext" class="composer-context"></span>
-    </form>
-    <div class="task-results" id="taskResults" hidden><span id="taskResultCount" role="status" aria-live="polite"></span><button id="clearTaskFilters" hidden>Clear filters</button></div>
-    <div class="filter-empty" id="filterEmpty" hidden>No tasks match. Try another search or clear your filters.</div>
-    <div class="milestone-rail" id="milestoneRail" style="display: none;"></div>
-    <div class="list-view" id="listView" style="display: none;"></div>
-    <div class="board" id="board">
-      <div class="empty-state" id="boardEmptyState" style="width: 100%;">
+    <!-- TASKS TAB PANEL -->
+    <main class="tab-panel active" id="tasksPanel" tabindex="-1">
+      <div class="task-tools" id="taskTools" hidden>
+        <div class="task-search"><label class="sr-only" for="taskSearch">Search tasks</label><input id="taskSearch" type="search" placeholder="Search tasks, people, or #id" autocomplete="off" aria-keyshortcuts="/"></div>
+        <label class="sr-only" for="taskFilter">Show tasks</label>
+        <select id="taskFilter"><option value="all">All tasks</option><option value="open">Open</option><option value="active">Active</option><option value="review">In review</option><option value="blocked">Blocked</option><option value="completed">Completed</option></select>
+        <label class="sr-only" for="ownerFilter">Filter by owner</label><select id="ownerFilter"><option value="">All owners</option></select>
+        <button id="newTaskBtn" class="primary" aria-expanded="false" aria-controls="taskComposer" aria-keyshortcuts="n">New task</button>
+      </div>
+      <form class="task-composer" id="taskComposer" hidden>
+        <label class="sr-only" for="newTaskTitle">New task title</label><input id="newTaskTitle" placeholder="What needs to be done?" required autocomplete="off">
+        <label class="sr-only" for="newTaskSection">New task status</label><select id="newTaskSection"></select>
+        <button type="submit" class="primary">Add task</button><button type="button" id="cancelNewTask">Cancel</button>
+        <span id="newTaskContext" class="composer-context"></span>
+      </form>
+      <div class="task-results" id="taskResults" hidden><span id="taskResultCount" role="status" aria-live="polite"></span><button id="clearTaskFilters" hidden>Clear filters</button></div>
+      <div class="filter-empty" id="filterEmpty" hidden>No tasks match. Try another search or clear your filters.</div>
+      <div class="milestone-rail" id="milestoneRail" style="display: none;"></div>
+      <div class="list-view" id="listView" style="display: none;"></div>
+      <div class="board" id="board">
+        <div class="empty-state" id="boardEmptyState" style="width: 100%;">
+          <shaughv-mark aria-label="SHAUGHV" style="display:block; height: 88px; width: 88px; color: var(--accent); margin: 0 auto 28px;"></shaughv-mark>
+          <p style="margin-bottom: 8px; font-family: var(--font-display); text-transform: uppercase; letter-spacing: 0.02em; font-size: 20px; color: var(--text-primary);">Your tasks, in focus</p>
+          <p style="margin-bottom: 24px; font-size: 15px; color: var(--text-muted);">Select your TASKS.md file to load the board.</p>
+          <button id="openBtnLarge">Select TASKS.md</button>
+        </div>
+      </div>
+    </main>
+
+    <!-- MEMORY TAB PANEL -->
+    <div class="tab-panel" id="memoryPanel">
+      <div id="memoryEmptyState" class="empty-state">
         <shaughv-mark aria-label="SHAUGHV" style="display:block; height: 88px; width: 88px; color: var(--accent); margin: 0 auto 28px;"></shaughv-mark>
-        <p style="margin-bottom: 8px; font-family: var(--font-display); text-transform: uppercase; letter-spacing: 0.02em; font-size: 20px; color: var(--text-primary);">Your tasks, in focus</p>
-        <p style="margin-bottom: 24px; font-size: 15px; color: var(--text-muted);">Select your TASKS.md file to load the board.</p>
-        <button id="openBtnLarge">Select TASKS.md</button>
+        <p style="margin-bottom: 8px; font-family: var(--font-display); text-transform: uppercase; letter-spacing: 0.02em; font-size: 20px; color: var(--text-primary);">Workplace memory</p>
+        <p style="margin-bottom: 24px; font-size: 15px; color: var(--text-muted);">Select your project folder to browse its people, terms, and notes.</p>
+        <button id="openMemoryBtnLarge">Select Folder</button>
+      </div>
+      <div id="memoryMainContent" style="display: none; flex-direction: column; min-height: 0; flex: 1;">
+        <div class="memory-tabs" id="memoryTabsContainer"></div>
+        <div class="memory-content-area">
+          <div id="memoryContentContainer"></div>
+        </div>
       </div>
     </div>
-  </main>
 
-  <!-- MEMORY TAB PANEL -->
-  <div class="tab-panel" id="memoryPanel">
-    <div id="memoryEmptyState" class="empty-state">
-      <shaughv-mark aria-label="SHAUGHV" style="display:block; height: 88px; width: 88px; color: var(--accent); margin: 0 auto 28px;"></shaughv-mark>
-      <p style="margin-bottom: 8px; font-family: var(--font-display); text-transform: uppercase; letter-spacing: 0.02em; font-size: 20px; color: var(--text-primary);">Workplace memory</p>
-      <p style="margin-bottom: 24px; font-size: 15px; color: var(--text-muted);">Select your project folder to browse its people, terms, and notes.</p>
-      <button id="openMemoryBtnLarge">Select Folder</button>
-    </div>
-    <div id="memoryMainContent" style="display: none; flex-direction: column; min-height: 0; flex: 1;">
-      <div class="memory-tabs" id="memoryTabsContainer"></div>
-      <div class="memory-content-area">
-        <div id="memoryContentContainer"></div>
-      </div>
-    </div>
+    <div class="workspace-footer"><div id="filePath" class="file-path"></div><span id="boardSaveState" role="status" aria-live="polite"></span></div>
   </div>
+  <footer class="shaughv-footer" data-align="center">
+    <div class="shaughv-footer__brand">
+      <div class="shaughv-footer__marks">
+        <span class="shaughv-footer__wordmark" role="img" aria-label="SHAUGHV"></span>
+        <span class="shaughv-footer__crest" role="img" aria-label="Shaughnessy crest"></span>
+      </div>
+      <small>© 2026 Emmett Shaughnessy</small>
+    </div>
+  </footer>
 
   <!-- MODAL (shared for memory) -->
   <div class="modal-overlay" id="modalOverlay">
@@ -160,15 +178,29 @@
     </div>
   </div>
 
-  <footer class="workspace-footer"><div id="filePath" class="file-path"></div><span id="boardSaveState" role="status" aria-live="polite"></span><span class="footer-label">Tasks / SHAUGHV</span></footer>
+  <dialog id="recordEditor" class="app-dialog record-dialog" aria-labelledby="recordHeading">
+    <h2 id="recordHeading"></h2>
+    <label id="authorField">Author<input id="entryAuthor" autocomplete="name"></label>
+    <label id="entryLabel" for="entryText">Message</label>
+    <textarea id="entryText" rows="6"></textarea>
+    <p id="entryFeedback" role="status"></p>
+    <div class="app-dialog-actions"><button id="entryCancel">Cancel</button><button class="primary" id="entrySave">Save</button></div>
+  </dialog>
   <div class="status-bar" id="status" role="status" aria-live="polite"></div>
 
   <script>
+    function setSelectValue(select, value) {
+      if (select.value === value) return;
+      select.value = value;
+      // Refresh the visible dropdown without invoking the board's change handlers.
+      select.dispatchEvent(new Event('input'));
+    }
+
     // Persist explicit choices; System follows the OS while the board is open.
     (function () {
       const control = document.getElementById('themeToggle');
       const appearance = window.boardAppearance;
-      control.value = appearance.preference;
+      setSelectValue(control, appearance.preference);
       control.addEventListener('change', () => {
         appearance.preference = control.value;
         try { localStorage.setItem('shaughv-tasks-theme', control.value); } catch (_) {}
@@ -178,7 +210,7 @@
       window.addEventListener('storage', event => {
         if (event.key !== 'shaughv-tasks-theme') return;
         appearance.preference = ['light','dark'].includes(event.newValue) ? event.newValue : 'system';
-        control.value = appearance.preference;
+        setSelectValue(control, appearance.preference);
         appearance.apply();
       });
     })();
@@ -205,12 +237,9 @@
 
     function compactSourcePath(value) {
       const full = String(value || '');
-      if (full.length <= 88) return full;
-      const separator = full.includes('\\') ? '\\' : '/';
       const parts = full.split(/[\\/]+/).filter(Boolean);
-      if (parts.length <= 6) return full;
-      const prefix = /^[A-Za-z]:/.test(parts[0]) ? parts[0] + separator : (full.startsWith('/') ? separator : '');
-      return prefix + '…' + separator + parts.slice(-5).join(separator);
+      const board = parts.lastIndexOf('.tasks');
+      return board >= 0 ? parts.slice(Math.max(0, board - 1)).join('/') : full;
     }
 
     function updateSourceDisplay() {
@@ -639,6 +668,7 @@
     let msDetails = {};                    // id → parsed detail (powers archived counts + the modal)
     let activeMilestoneFilter = null;      // milestone id, or null = show everything
     let lastMilestonesModified = 0;
+    let lastMilestonesRevision = '';
     let msSaving = false;
     let boardRepoName = '';                // from /api/ping root — disambiguates multi-board tabs
     let serverRoot = '';
@@ -746,6 +776,7 @@
         if (taskFilter === 'open' && t.checked) return false;
         if (taskFilter === 'completed' && !t.checked) return false;
         if (taskFilter === 'active' && (t.checked || sectionId !== 'active')) return false;
+        if (taskFilter === 'review' && (t.checked || sectionId !== 'review')) return false;
         if (taskFilter === 'blocked' && (t.checked || !isBlocked(t))) return false;
         const haystack = [t.title, t.note, '#' + t.id, t.owner, milestoneById(t.milestoneId)?.title,
           ...(t.subtasks || []).flatMap(s => [s.text, s.description])].join(' ').toLowerCase();
@@ -758,13 +789,14 @@
     function resetTaskFilters() {
       taskSearch = ''; taskFilter = 'all'; ownerFilter = ''; activeMilestoneFilter = null;
       document.getElementById('taskSearch').value = '';
-      document.getElementById('taskFilter').value = 'all';
+      setSelectValue(document.getElementById('taskFilter'), 'all');
       renderTasks();
     }
 
     function refreshTaskTools() {
       const available = Boolean(taskFileName || taskFileHandle);
       document.getElementById('taskTools').hidden = !available;
+      document.getElementById('projectBrief').hidden = !available;
       document.getElementById('taskResults').hidden = !available;
       const all = allTasks();
       const visible = sections.flatMap(s => visibleTasks(s.id));
@@ -775,12 +807,12 @@
       const options = '<option value="">All owners</option><option value="__unassigned__">Unassigned</option>'
         + owners.map(owner => `<option value="${escapeHtml(owner)}">${escapeHtml(owner)}</option>`).join('');
       if (ownerSelect.innerHTML !== options) ownerSelect.innerHTML = options;
-      ownerSelect.value = ownerFilter;
+      setSelectValue(ownerSelect, ownerFilter);
       const milestone = milestoneById(activeMilestoneFilter);
       document.getElementById('taskResultCount').textContent = filtered
         ? `${visible.length} of ${all.length} tasks${milestone ? ' · ' + milestone.title : ''}`
-        : all.length ? `${all.length} tasks · ${all.filter(t => !t.checked && t.section === 'active').length} active · ${all.filter(t => !t.checked && isBlocked(t)).length} blocked`
-          : 'A clear place to start. Add your first task.';
+        : all.length ? `${all.length} ${all.length === 1 ? 'task' : 'tasks'} · ${all.filter(t => !t.checked && t.section === 'active').length} active · ${all.filter(t => !t.checked && t.section === 'review').length} in review · ${all.filter(t => !t.checked && isBlocked(t)).length} blocked`
+          : 'Add the first task to start planning.';
       document.getElementById('clearTaskFilters').hidden = !filtered;
       document.getElementById('filterEmpty').hidden = !available || !filtered || visible.length > 0;
     }
@@ -790,8 +822,8 @@
       const select = document.getElementById('newTaskSection');
       const openSections = sections.filter(s => !isCompletionSection(s.id));
       select.innerHTML = openSections.map(s => `<option value="${s.id}">${escapeHtml(s.name)}</option>`).join('');
-      select.value = openSections.some(s => s.id === sectionId) ? sectionId
-        : (openSections.some(s => s.id === 'to-do') ? 'to-do' : openSections[0]?.id || '');
+      setSelectValue(select, openSections.some(s => s.id === sectionId) ? sectionId
+        : (openSections.some(s => s.id === 'to-do') ? 'to-do' : openSections[0]?.id || ''));
       document.getElementById('newTaskContext').textContent = activeMilestoneFilter
         ? 'Milestone: ' + (milestoneById(activeMilestoneFilter)?.title || activeMilestoneFilter) : '';
       composer.hidden = false;
@@ -831,7 +863,7 @@
     document.addEventListener('keydown', e => {
       if (e.ctrlKey || e.metaKey || e.altKey || e.isComposing || activeMainTab !== 'tasks'
           || tmTask || msTask || operatorDialogPending || !taskFileName
-          || e.target.closest('input,textarea,select,[contenteditable="true"],dialog')) return;
+          || e.defaultPrevented || e.target.closest('input,textarea,select,[role="combobox"],[contenteditable="true"],dialog')) return;
       if (e.key === '/') { e.preventDefault(); document.getElementById('taskSearch').focus(); }
       if (e.key.toLowerCase() === 'n') { e.preventDefault(); showTaskComposer(); }
     });
@@ -841,6 +873,7 @@
       try {
         const res = await fetch('/api/milestones');
         const content = await res.text();
+        lastMilestonesRevision = res.headers.get('X-Board-Revision') || '';
         lastMilestonesModified = Number(res.headers.get('X-Board-Mtime')) || 0;
         milestones = parseMilestoneMarkdown(content);
         if (activeMilestoneFilter && !milestoneById(activeMilestoneFilter)) activeMilestoneFilter = null;
@@ -856,6 +889,7 @@
         try {
           const r = await fetch('/api/milestone?id=' + encodeURIComponent(m.id));
           msDetails[m.id] = parseDetail(await r.text());
+          msDetails[m.id].revision = r.headers.get('X-Detail-Revision');
         } catch (_) { msDetails[m.id] = parseDetail(''); }
       }));
     }
@@ -869,12 +903,13 @@
       try {
         const res = await fetch('/api/milestones', {
           method: 'POST',
-          headers: serverWriteHeaders('text/markdown', { 'X-Base-Mtime': String(lastMilestonesModified) }),
+          headers: serverWriteHeaders('text/markdown', { 'X-Base-Mtime': String(lastMilestonesModified), 'X-Base-Revision': lastMilestonesRevision }),
           body: milestonesToMarkdown(),
         });
         verifyServerResponse(res);
         if (res.status === 409) {
           const latest = await res.text();
+          lastMilestonesRevision = res.headers.get('X-Board-Revision') || '';
           lastMilestonesModified = Number(res.headers.get('X-Board-Mtime')) || lastMilestonesModified;
           milestones = parseMilestoneMarkdown(latest);
           await loadMilestoneDetails();
@@ -885,6 +920,7 @@
         }
         if (!res.ok) throw new Error('HTTP ' + res.status);
         lastMilestonesModified = Number(res.headers.get('X-Board-Mtime')) || lastMilestonesModified;
+        lastMilestonesRevision = res.headers.get('X-Board-Revision') || '';
         saved = true;
       } catch (e) { showStatus('Milestones save failed: ' + e.message); }
       finally { msSaving = false; if (saved && msChangesWaiting) saveMilestonesToServer(); }
@@ -896,11 +932,12 @@
       try {
         const res = await fetch('/api/milestone?id=' + encodeURIComponent(id), {
           method: 'POST',
-          headers: serverWriteHeaders('text/markdown'),
+          headers: serverWriteHeaders('text/markdown', { 'X-Base-Revision': d.revision || 'e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855' }),
           body: serializeDetail(d),
         });
         verifyServerResponse(res);
         if (!res.ok) throw new Error('HTTP ' + res.status);
+        d.revision = res.headers.get('X-Detail-Revision');
         markBoardUpdated();
         return true;
       } catch (e) { showStatus('Milestone detail save failed: ' + e.message); return false; }
@@ -940,7 +977,6 @@
         <div style="display: flex; align-items: flex-start; gap: 10px;">
           <span class="checkbox ${task.checked ? 'checked' : ''}" style="pointer-events: none; flex-shrink: 0; margin-top: 1px;"></span>
           <div class="card-title" style="flex: 1; min-width: 0; ${task.checked ? 'text-decoration: line-through; opacity: 0.55;' : ''}">${escapeHtml(task.title)}</div>
-          <span title="task id" style="font-family: var(--font-mono); font-size: 11px; color: var(--text-muted); opacity: 0.75; white-space: nowrap;">#${task.id}</span>
         </div>
       `;
 
@@ -956,11 +992,12 @@
         const m = milestoneById(task.milestoneId);
         metaBits.push(`<span class="chip" title="${m ? 'Milestone: ' + escapeHtml(m.title) : 'Unknown milestone #' + escapeHtml(task.milestoneId)}">${icon('target', 11)}<span class="chip-label">${m ? escapeHtml(m.title) : '#' + escapeHtml(task.milestoneId) + '?'}</span></span>`);
       }
-      if (task.owner) metaBits.push(`<span class="chip" title="Owner — who's driving this task"><span class="chip-label">${escapeHtml(task.owner)}</span></span>`);
       if (taskInconsistent(task)) metaBits.push(`<span class="chip warn" title="Checked done in the file, but subtasks are still open — finish them or uncheck">${icon('alert-triangle', 11)}<span class="chip-label">checked · ${openSubtasks(task).length} open</span></span>`);
       if (metaBits.length) {
         html += `<div style="margin-left: 26px; margin-top: 6px; display: flex; gap: 10px; flex-wrap: wrap; align-items: center; font-size: 12px; color: var(--text-muted); font-family: var(--font-mono);">${metaBits.join('')}</div>`;
       }
+
+      html += `<div class="card-byline">${task.owner ? `<span class="chip" title="Task owner">${escapeHtml(task.owner)}</span>` : ''}<span class="card-id" title="Task ID">#${task.id}</span></div>`;
 
       card.innerHTML = html;
 
@@ -1356,6 +1393,7 @@
         denyNudge('A board save is still finishing — retry deletion when it settles');
         return false;
       }
+
       const detailState = detailPersistenceState(task.id);
       if (!await taskDetailIsPersisted(task.id) || !detailState.revision) {
         denyNudge('Load and save the task detail before deleting it');
@@ -1388,7 +1426,7 @@
           body: toMarkdown(),
         });
         verifyServerResponse(res);
-        if (res.status === 409 || res.status === 412) {
+        if (res.status === 409) {
           tasks[removed.sectionId].splice(
             Math.min(removed.index, tasks[removed.sectionId].length),
             0,
@@ -1396,7 +1434,7 @@
           );
           taskBoardReloadDeferred = true;
           renderTasks();
-          showStatus('Board or task detail changed before deletion — close the task to reload, then review and retry');
+          showStatus('Board changed before deletion — close the task to reload, then review and retry');
           return false;
         }
         if (!res.ok) throw new Error(`guarded task deletion returned ${res.status}`);
@@ -1717,13 +1755,7 @@
             if (msTask || msSaving) { msReloadDeferred = true; showStatus('Milestones changed outside this tab — close the milestone to refresh'); }
             else loadMilestonesFromServer().then(() => renderTasks());
           } else if (kind === 'detail') {
-            // A generic detail event does not identify which task changed. Never replace an
-            // open modal: Note/Owner/prerequisite fields can hold unblurred browser drafts
-            // even when the description is not in edit mode. Completion re-reads and
-            // revision-checks its own detail; close/reopen is the explicit refresh boundary.
-            if (tmTask) {
-              showStatus('Task detail changed outside this tab — close and reopen it to refresh; completion will re-check durable state');
-            }
+            if (tmTask) refreshExternalDetail(tmTask);
           } else if (kind === 'config') {
             loadBoardIdentityFromServer();
           } else if (kind === 'memory' && activeMainTab === 'memory') {
@@ -2400,8 +2432,12 @@
     }
 
     async function saveMemoryToServer(serverPath, content) {
+      const bytes = new TextEncoder().encode(modalOverlay._baseMarkdown || '');
+      const digest = new Uint8Array(await crypto.subtle.digest('SHA-256',bytes));
+      const revision = Array.from(digest, b=>b.toString(16).padStart(2,'0')).join('');
+
       const res = await fetch('/api/memory/file?path=' + encodeURIComponent(serverPath), {
-        method: 'POST', headers: serverWriteHeaders('text/markdown'), body: content,
+        method: 'POST', headers: serverWriteHeaders('text/markdown', { 'X-Base-Revision':revision }), body: content,
       });
       verifyServerResponse(res);
       if (!res.ok) throw new Error('Memory save returned HTTP ' + res.status);
@@ -2767,6 +2803,7 @@
       `;
 
       modalOverlay.classList.add('visible');
+      modalOverlay._baseMarkdown = file.content;
       modalOverlay.dataset.type = 'dirFile';
       modalOverlay.dataset.dirName = dirName;
       modalOverlay.dataset.fileName = fileName;
@@ -2802,6 +2839,7 @@
       `;
 
       modalOverlay.classList.add('visible');
+      modalOverlay._baseMarkdown = '';
       modalOverlay.dataset.type = 'newDirFile';
       modalOverlay.dataset.dirName = dirName;
     }
@@ -2824,6 +2862,7 @@
       `;
 
       modalOverlay.classList.add('visible');
+      modalOverlay._baseMarkdown = content;
       modalOverlay.dataset.type = type;
       modalOverlay.dataset.fileName = fileName;
     }
@@ -3381,13 +3420,34 @@
       }
     }
 
+    let detailRefreshSequence = 0;
+    async function refreshExternalDetail(task) {
+      const sequence = ++detailRefreshSequence;
+      const startingRevision = detailPersistenceState(task.id).revision;
+      const epoch = tmDetailLoadEpoch;
+      const busy = () => tmDescEditing || tmDetailMutationPending || tmCompletionPending || tmDeletionPending ||
+        editor.open || detailPersistenceState(task.id).pending ||
+        (tmBodyEl.contains(document.activeElement) && document.activeElement.matches('input,textarea,select,[role="combobox"]'));
+      try {
+        const source = await readTaskDetail(task.id);
+        if (tmTask !== task || epoch !== tmDetailLoadEpoch || sequence !== detailRefreshSequence) return;
+        const state = detailPersistenceState(task.id);
+        if (state.revision !== startingRevision) return;
+        if (state.revision === source.revision) return;
+        if (busy()) { showStatus('Task updated elsewhere. Finish editing and reopen it to refresh.'); return; }
+        Object.assign(state, { revision:source.revision, baseBody:source.body, error:null });
+        tmDetail = parseDetail(source.body); tmDetailLoaded = true;
+        renderTaskModalBody();
+      } catch (e) { showStatus('Could not refresh task: ' + e.message); }
+    }
+
     let taskPanelReturnFocus = null;
     const taskPanelBreakpoint = window.matchMedia('(max-width: 1199px)');
     function syncPanelModality() {
       const modal = taskPanelBreakpoint.matches && taskModalOverlay.classList.contains('visible');
       const anyModal = modal || [...document.querySelectorAll('.modal-overlay.visible')].some(el => el !== taskModalOverlay);
       taskModalOverlay.querySelector('[role="dialog"]').setAttribute('aria-modal', String(modal));
-      document.querySelectorAll('body > header, body > nav, body > .tab-panel, body > main, body > footer').forEach(el => { el.inert = anyModal; });
+      document.querySelectorAll('.workspace, body > footer').forEach(el => { el.inert = anyModal; });
     }
     taskPanelBreakpoint.addEventListener('change', syncPanelModality);
     function hideTaskPanel() {
@@ -3620,7 +3680,7 @@
         ${task.checked ? `<div class="tm-blocked">${icon('lock', 13)} Reopen this task before changing its contract, subtasks, or durable detail.</div>` : ''}
         <div class="tm-properties">
           <div class="tm-property"><label for="tmSection">Status</label><select id="tmSection" class="tm-note-input">${sectionOptions}</select></div>
-          <div class="tm-property"><label for="tmOwner">Owner</label><input id="tmOwner" class="tm-note-input" placeholder="Unassigned" value="${escapeHtml(task.owner || '')}"></div>
+          <div class="tm-property"><label for="tmOwner">Owner</label><input id="tmOwner" class="tm-note-input" placeholder="Person or agent" value="${escapeHtml(task.owner || '')}"></div>
           <div class="tm-property wide"><label for="tmNote">Context</label><input id="tmNote" class="tm-note-input" placeholder="One-line context" value="${escapeHtml(task.note || '')}"></div>
           ${SERVER_MODE ? `<div class="tm-property"><label for="tmMilestone">Milestone</label><select id="tmMilestone" class="tm-note-input">${msOptions}</select></div>` : ''}
           <div class="tm-property wide"><label for="tmNeeds">Prerequisites</label><div id="tmPrerequisites"></div><select id="tmNeeds" class="tm-note-input"><option value="">Add a prerequisite…</option></select></div>
@@ -3636,18 +3696,27 @@
         <div class="tm-section-label">${icon('check-square', 12)} Subtasks <span class="tm-count-badge" id="tmSubCount"></span></div>
         <div id="tmSubtasks"></div>
 
-        ${detailsAvailable ? `<div class="tm-section-label">${icon('shield-check', 12)} Verification${detailsReady ? '' : detailsLoading} <span class="tm-count-badge" id="tmVerifyCount"></span></div>
+        ${detailsAvailable ? `<div class="tm-section-label">${icon('shield-check', 12)} Success criteria${detailsReady ? '' : detailsLoading} <span class="tm-count-badge" id="tmVerifyCount"></span></div>
         <div id="tmVerification"></div>` : ''}
 
+        <div class="record-actions" id="recordActions">
+          <button data-entry="comment">Comment</button><button data-entry="result">Post result</button><button data-entry="record">Edit Markdown</button>
+        </div>
         <div id="tmRecordSections"></div>
         <details class="task-record-section"><summary>Activity</summary><ul class="tm-activity" id="tmActivity"></ul></details>
       `;
 
       renderTmDesc();
       if (descriptionDraft !== undefined) { const draft = document.querySelector('#tmDescArea textarea'); if (draft) draft.value = descriptionDraft; }
+      const actions = document.getElementById('recordActions');
+      actions.hidden = !detailsReady || contractLocked;
+      actions.onclick = event => {
+        const mode = event.target.closest('[data-entry]')?.dataset.entry;
+        if (mode) openRecordEditor(mode);
+      };
       const records = document.getElementById('tmRecordSections');
       if (detailsReady) for (const block of tmDetail.blocks.filter(block => block.kind === 'other')) {
-        const current = /^(status|current status|next actions?|plan)$/i.test(block.name);
+        const current = /^(status|current status|next actions?|plan|comments|results)$/i.test(block.name);
         const section = document.createElement('details'); section.className = 'task-record-section'; section.open = current;
         const heading = document.createElement('summary'); heading.textContent = block.name;
         const content = document.createElement('div'); content.className = 'tm-desc-rendered';
@@ -3664,7 +3733,7 @@
         const to = secSel.value;
         if (to !== task.section) {
           moveTask(task.id, to);            // honours the Active-block gate; sets task.section on success
-          secSel.value = task.section;      // reflect reality (revert if the move was refused)
+          setSelectValue(secSel, task.section); // Revert the displayed status if the move was refused.
           tmCheckboxEl.className = 'checkbox ' + (task.checked ? 'checked' : '');
         }
       });
@@ -4235,10 +4304,6 @@
           try {
             const confirmedSource = await readTaskDetail(task.id);
             if (tmTask !== task || completionEpoch !== tmCompletionEpoch) return;
-            if (!confirmedSource.body.trim()) {
-              denyNudge('Write and save the task detail before marking it complete');
-              return;
-            }
             tmDetail = parseDetail(confirmedSource.body);
             tmDetailLoaded = true;
             const persistence = detailPersistenceState(task.id);
@@ -4329,6 +4394,70 @@
     document.getElementById('tmClose').addEventListener('click', closeTaskModal);
     document.getElementById('tmDoneBtn').addEventListener('click', closeTaskModal);
     document.getElementById('tmCompleteBtn').addEventListener('click', () => tmCheckboxEl.click());
+    const guideUrl = 'https://github.com/RealEmmettS/shaughv-tasks/blob/main/AGENT-QUICKSTART.md';
+    const editor = document.getElementById('recordEditor');
+    const entryText = document.getElementById('entryText');
+    const entryAuthor = document.getElementById('entryAuthor');
+    const entrySave = document.getElementById('entrySave');
+    let editingRecord = null;
+
+    async function openRecordEditor(mode) {
+      if (editor.open || sourceMismatch) return;
+      const brief = mode === 'brief';
+      const task = brief ? null : tmTask;
+      try {
+        if (hasChanges) await autoSave();
+        if (hasChanges || isSaving) throw Error('Wait for the board to finish saving.');
+        if (!brief && (!task || !tmDetailLoaded || tmDescDirty || !await taskDetailIsPersisted(task.id))) throw Error('Save the open task details first.');
+        const source = brief ? null : await readTaskDetail(task.id);
+        if (!brief && task !== tmTask) return;
+        const lines = brief ? ['# ' + boardTitle, '', 'Agent guide: ' + guideUrl,
+          'Read .tasks/CLAUDE.md, .tasks/TASKS.md and .tasks/MILESTONES.md. Open .tasks/tasks/<id>.md for the task you take.',
+          'Coordinate with its owner. Post results and evidence, then move work to Review when a decision is needed.', '',
+          ...sections.flatMap(section => [ '## ' + section.name, ...(tasks[section.id] || []).map(t =>
+            '- [' + (t.checked ? 'x' : ' ') + '] ' + t.title + ' #' + t.id + ' · ' + (t.owner || 'Unassigned')
+            + (t.needs?.length ? ' · needs ' + t.needs.map(id=>'#'+id).join(', ') : '')), '' ]),
+          'Snapshot ' + new Date().toISOString() + '. Re-read the project files before editing.'] : [];
+        editingRecord = { mode, task, source };
+        document.getElementById('recordHeading').textContent = {brief:'Project handoff',comment:'Add a comment',result:'Post a result',record:'Edit task record'}[mode];
+        document.getElementById('authorField').hidden = brief || mode === 'record';
+        try { entryAuthor.value = localStorage.getItem('shaughv-tasks-operator') || ''; } catch { entryAuthor.value = ''; }
+        document.getElementById('entryLabel').textContent = {brief:'Agent brief',comment:'Comment',result:'Result and evidence',record:'Markdown'}[mode];
+        entryText.value = brief ? lines.join('\n') : mode === 'record' ? source.body : '';
+        entryText.readOnly = brief;
+        document.getElementById('entryFeedback').textContent = '';
+        document.getElementById('entryCancel').textContent = brief ? 'Close' : 'Cancel';
+        entrySave.textContent = brief ? 'Copy brief' : 'Save';
+        editor.showModal(); entryText.focus();
+      } catch (e) { showStatus(e.message); }
+    }
+
+    document.getElementById('projectBrief').onclick = () => openRecordEditor('brief');
+    document.getElementById('entryCancel').onclick = () => { if (!entrySave.disabled) editor.close(); };
+    editor.addEventListener('cancel', event => { if (entrySave.disabled) event.preventDefault(); });
+    editor.addEventListener('close', () => { editingRecord = null; });
+    entrySave.onclick = async () => {
+      if (!editingRecord || entrySave.disabled) return;
+      const { mode, task, source } = editingRecord;
+      const feedback = document.getElementById('entryFeedback');
+      entrySave.disabled = true;
+      try {
+        if (mode === 'brief') {
+          await navigator.clipboard.writeText(entryText.value); showStatus('Project brief copied');
+        } else {
+          const base = mode === 'record' ? source : await readTaskDetail(task.id);
+          const body = mode === 'record' ? entryText.value : ShaughvTaskRecords.append(base.body, mode, entryText.value, entryAuthor.value);
+          await writeTaskDetail(task.id, body, base.revision, base.body);
+          if (mode !== 'record') try { localStorage.setItem('shaughv-tasks-operator',entryAuthor.value.trim()); } catch {}
+          if (tmTask === task) await loadTaskDetailForModal(task);
+          showStatus(mode === 'record' ? 'Task record saved' : mode === 'comment' ? 'Comment posted' : 'Result posted');
+        }
+        editor.close();
+      } catch (e) {
+        feedback.textContent = e.code === 'DETAIL_CONFLICT' ? 'The record changed. Copy your draft, reopen the latest record, and merge your edit.' : e.message;
+      } finally { entrySave.disabled = false; }
+    };
+
     document.getElementById('tmHandoff').addEventListener('click', async event => {
       const task = tmTask;
       if (!task || !tmDetailLoaded || tmDescDirty || tmDetailMutationPending || tmCompletionPending || tmDeletionPending) {
@@ -4346,7 +4475,7 @@
           task.milestoneId ? `Milestone: ${milestoneById(task.milestoneId)?.title || '#' + task.milestoneId}` : '',
           (task.needs || []).length ? 'Prerequisites: ' + task.needs.map(id => `${taskById(id)?.title || 'Missing task'} (#${id})`).join(', ') : '',
           '', '## Subtasks', ...(task.subtasks || []).map(s => `- [${s.checked ? 'x' : ' '}] ${s.text}${s.description ? '\n  ' + s.description.replace(/\n/g, '\n  ') : ''}`),
-          '', '## Saved task notes', detail.body || 'No additional notes.', '',
+          '', 'Agent guide: ' + guideUrl, '', '## Saved task notes', detail.body || 'No additional notes.', '',
           `Snapshot copied ${new Date().toISOString()}. Source: .tasks/TASKS.md and .tasks/tasks/${task.id}.md.`,
           'Re-read the current project files before applying changes. If you cannot access them, propose updates for review; do not claim the live board changed.'];
         await navigator.clipboard.writeText(lines.join('\n'));
@@ -5234,5 +5363,9 @@
       })();
     }
   </script>
+  <!-- Keep the local board usable while the hosted enhancements load. -->
+  <link rel="stylesheet" href="https://cdn.shaughv.com/brand/shaughv/components.css">
+  <script async src="https://cdn.shaughv.com/js/shaughv-cursor.js?v=2026-10-21.4" crossorigin="anonymous" integrity="sha384-brXH1L1yhly0z0T2QlBB/uSvPBb9OTYVidWqjeJNP7h+Le9/i65oN9QV8qMvyawC"></script>
+  <script async data-auto src="https://cdn.shaughv.com/js/shaughv-dropdown.js?v=2026-10-21.2" crossorigin="anonymous" integrity="sha384-gnSstj2cCyJB6MBLfT9x0b80nOHVoWio0JWNqinyGwbNDM1FOxPAlBhwEvMmcqvG"></script>
 </body>
 </html>

@@ -1024,6 +1024,7 @@ mod imp {
         shutdown: Arc<AtomicBool>,
         join: Option<JoinHandle<()>>,
         path: PathBuf,
+        wake: UnixStream,
     }
 
     impl CommandServer {
@@ -1042,9 +1043,12 @@ mod imp {
             listener.set_nonblocking(true)?;
             let shutdown = Arc::new(AtomicBool::new(false));
             let thread_shutdown = Arc::clone(&shutdown);
-            let join = thread::spawn(move || server_loop(listener, tx, thread_shutdown));
+            // A separate wake socket cannot be starved by a full listener backlog.
+            let (wake, cancel) = UnixStream::pair()?;
+            let join = thread::spawn(move || server_loop(listener, tx, thread_shutdown, cancel));
             Ok(Self {
                 shutdown,
+                wake,
                 join: Some(join),
                 path,
             })
@@ -1054,7 +1058,7 @@ mod imp {
     impl Drop for CommandServer {
         fn drop(&mut self) {
             self.shutdown.store(true, Ordering::SeqCst);
-            let _ = send_command(ControlCommand::Reload);
+            let _ = self.wake.shutdown(std::net::Shutdown::Both);
             if let Some(join) = self.join.take() {
                 let _ = join.join();
             }
@@ -1078,8 +1082,25 @@ mod imp {
             .map_err(|err| io::Error::new(io::ErrorKind::InvalidData, err))
     }
 
-    fn server_loop(listener: UnixListener, tx: Sender<ControlRequest>, shutdown: Arc<AtomicBool>) {
+    fn server_loop(
+        listener: UnixListener,
+        tx: Sender<ControlRequest>,
+        shutdown: Arc<AtomicBool>,
+        cancel: UnixStream,
+    ) {
+        use rustix::event::{poll, PollFd, PollFlags};
+        let mut fds = [
+            PollFd::new(&listener, PollFlags::IN),
+            PollFd::new(&cancel, PollFlags::IN),
+        ];
         while !shutdown.load(Ordering::SeqCst) {
+            match poll(&mut fds, None) {
+                Err(Errno::INTR) => continue,
+                Err(_) => break,
+                Ok(_) if !fds[1].revents().is_empty() => break,
+                Ok(_) if !fds[0].revents().contains(PollFlags::IN) => break,
+                Ok(_) => {}
+            }
             match listener.accept() {
                 Ok((mut stream, _)) => {
                     if shutdown.load(Ordering::SeqCst) {
@@ -1119,9 +1140,7 @@ mod imp {
                         finish_hard_stop();
                     }
                 }
-                Err(err) if err.kind() == io::ErrorKind::WouldBlock => {
-                    thread::sleep(Duration::from_millis(25));
-                }
+                Err(err) if err.kind() == io::ErrorKind::WouldBlock => continue,
                 Err(_) => thread::sleep(Duration::from_millis(100)),
             }
         }
@@ -1275,7 +1294,18 @@ mod imp {
             .unwrap();
             verify_owned_mode(&socket, IpcNodeKind::Socket).unwrap();
 
-            drop(listener);
+            // Wake a sleeping accept loop without looking up the current socket path.
+            listener.set_nonblocking(true).unwrap();
+            let (wake, cancel) = UnixStream::pair().unwrap();
+            let (tx, _) = std::sync::mpsc::channel();
+            let (done, stopped) = std::sync::mpsc::channel();
+            let handle = thread::spawn(move || {
+                server_loop(listener, tx, Arc::new(AtomicBool::new(false)), cancel);
+                done.send(()).unwrap();
+            });
+            wake.shutdown(std::net::Shutdown::Both).unwrap();
+            stopped.recv_timeout(Duration::from_secs(2)).unwrap();
+            handle.join().unwrap();
             let _ = fs::remove_dir_all(dir);
         }
 

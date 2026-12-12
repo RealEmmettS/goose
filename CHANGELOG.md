@@ -7,6 +7,16 @@ features and installation, and [readiness records](docs/readiness/) for release 
 
 ## [Unreleased]
 
+### Added
+- Add Home, quick controls, three presets, revision-checked named profiles, one-switch undo and a production-rendered draft preview. Mac settings use a sidebar, system accent, AppKit menu actions and trailing switches.
+- Add isolated Mac resource sampling and bounded presentation timings, plus an engine-driven entrance and exit export.
+
+### Improved
+- App activation starts a stopped goose through the shared settings service. Close leaves it running. Stop and Quit use the existing complete walk-off. Keep explicit settings and login routes separate.
+- Shorten the hidden approach, tie weight shifts to foot lift and shape the neck, wings, eyes and bill during charges and calls. Preserve reduced motion and the screened palette.
+- Pace AppKit around presentation deadlines while retaining the fixed simulation, avoid redundant bitmap clears and observer work, and wake Unix listeners on demand.
+- Refresh the task board with its guarded detail transactions and extend native settings, accessibility and cross-platform launcher tests.
+
 ### Improved
 - Rewrite the README around the website’s platform-specific install recommendations, first-run controls and updates. Link the detailed engineering and qualification records.
 

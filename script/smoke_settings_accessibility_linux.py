@@ -80,6 +80,8 @@ def main() -> None:
             raise RuntimeError(f"AT-SPI action failed: {name}")
 
     try:
+        wait(lambda: find("Start at login"), "loaded Home controls")
+        invoke("General")
         wait(lambda: find("First wander (seconds)"), "loaded named controls")
         invoke("Appearance")
         toggle = wait(lambda: find("Reduced motion", Atspi.Role.TOGGLE_BUTTON), "reduced motion switch")

@@ -64,6 +64,8 @@ try {
     $process = [Diagnostics.Process]::Start($start)
     Wait-For { $process.Refresh(); $process.MainWindowHandle -ne [IntPtr]::Zero } 'the native window'
     $window = [Windows.Automation.AutomationElement]::FromHandle($process.MainWindowHandle)
+    Wait-For { $null -ne (Find-Named 'Start at login') } 'loaded Home controls'
+    Invoke-Named 'General'
     Wait-For { $null -ne (Find-Named 'First wander (seconds)') } 'loaded settings'
     Invoke-Named 'Appearance'
     Wait-For { $null -ne (Find-Named 'Reduced motion') } 'the appearance page'

@@ -68,13 +68,33 @@ impl RuntimeCore {
         self.begin_at(self.clock.elapsed_secs())
     }
 
+    // AppKit has no work to present between these deadlines. Pump input once
+    // and let the accumulator run both fixed steps on the next wake.
+    #[cfg(target_os = "macos")]
+    pub(crate) fn next_present_delay(&self) -> Duration {
+        Duration::from_secs_f64(
+            (self.last_present_time + PRESENT_INTERVAL - self.clock.elapsed_secs()).max(0.0),
+        )
+    }
+
+    #[cfg(not(target_os = "macos"))]
     pub(crate) fn next_tick_delay(&self) -> Duration {
         self.next_tick_delay_at(self.clock.elapsed_secs())
     }
 
+    #[cfg(any(test, not(target_os = "macos")))]
     fn next_tick_delay_at(&self, now: f64) -> Duration {
         let elapsed = (now - self.last_frame_time).max(0.0);
-        Duration::from_secs_f64((self.accumulator.until_next_tick() - elapsed).max(0.0))
+        let tick = (self.accumulator.until_next_tick() - elapsed).max(0.0);
+        // A tiny early wake can otherwise defer a 60 Hz presentation by a whole
+        // simulation tick. Coalesce only near the deadline, never present early.
+        let due = self.last_present_time + PRESENT_INTERVAL - now;
+        let delay = if tick > 0.0 && due > tick && due - tick <= 0.0015 {
+            due
+        } else {
+            tick
+        };
+        Duration::from_secs_f64(delay)
     }
 
     fn begin_at(&mut self, now: f64) -> RuntimeFrame {
@@ -278,6 +298,18 @@ mod tests {
         let partial = core.next_tick_delay_at(start + tick * 0.25).as_secs_f64();
         assert!((partial - tick * 0.75).abs() < 1e-6);
         assert_eq!(core.next_tick_delay_at(start + tick * 2.0), Duration::ZERO);
+    }
+
+    #[test]
+    fn pacing_coalesces_nearby_deadlines_but_never_delays_a_late_tick() {
+        let mut core = RuntimeCore::new();
+        let start = core.last_frame_time;
+        let tick = honk_engine::DT as f64;
+        core.last_present_time = start + tick + 0.001 - PRESENT_INTERVAL;
+        assert!((core.next_tick_delay_at(start).as_secs_f64() - tick - 0.001).abs() < 1e-7);
+        assert_eq!(core.next_tick_delay_at(start + tick * 1.1), Duration::ZERO);
+        core.last_present_time = start;
+        assert!((core.next_tick_delay_at(start).as_secs_f64() - tick).abs() < 1e-7);
     }
 
     #[test]

@@ -25,10 +25,10 @@ fn linux_application_icon_is_complete_idempotent_and_preserves_foreign_content()
 fn linux_application_and_login_entries_use_the_owned_icon_and_distinct_actions() {
     let exe = Path::new("/home/goose/install/bin/honk300");
     let icon = Path::new("/home/goose/install/icon.png");
-    for (autostart, action) in [(false, "settings"), (true, "start")] {
+    for (autostart, action) in [(false, ""), (true, " start")] {
         let entry = linux_desktop_entry(exe, icon, autostart);
         assert!(entry.contains("Name=Goose\n"));
-        assert!(entry.contains(&format!("Exec={} {action}\n", exe.display())));
+        assert!(entry.contains(&format!("Exec={}{action}\n", exe.display())));
         assert!(entry.contains("Icon=/home/goose/install/icon.png\n"));
         assert!(entry.contains("StartupWMClass=dev.emmetts.honk300.settings\n"));
     }

@@ -12,7 +12,7 @@ use std::{
 };
 use toml_edit::DocumentMut;
 
-const MAX_DOCUMENT_BYTES: u64 = 1024 * 1024;
+pub(super) const MAX_DOCUMENT_BYTES: u64 = 1024 * 1024;
 
 /// Identity of the exact source bytes, including comments and unknown compatible fields.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -152,7 +152,7 @@ pub fn config_path_identity(path: &Path) -> Result<[u8; 32], ConfigError> {
     Ok(Sha256::digest(bytes).into())
 }
 
-fn read_document(path: &Path) -> Result<Option<String>, ConfigError> {
+pub(super) fn read_document(path: &Path) -> Result<Option<String>, ConfigError> {
     let file = match fs::File::open(path) {
         Ok(file) => file,
         Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(None),
@@ -170,7 +170,7 @@ fn read_document(path: &Path) -> Result<Option<String>, ConfigError> {
         .map_err(|error| ConfigError::MalformedDocument(error.to_string()))
 }
 
-fn revision(text: Option<&str>) -> ConfigRevision {
+pub(super) fn revision(text: Option<&str>) -> ConfigRevision {
     text.map_or_else(ConfigRevision::default, |text| {
         ConfigRevision(format!("{:x}", Sha256::digest(text.as_bytes())))
     })
@@ -212,7 +212,7 @@ pub(super) fn save(
     Ok(revision(Some(&document.to_string())))
 }
 
-fn lock_document(target: &Path) -> Result<fs::File, ConfigError> {
+pub(super) fn lock_document(target: &Path) -> Result<fs::File, ConfigError> {
     if let Some(parent) = target.parent() {
         fs::create_dir_all(parent)?;
     }

@@ -13,7 +13,8 @@ const canvas = native_sdk.canvas;
 const geometry = native_sdk.geometry;
 
 const canvas_label = "main-canvas";
-const window_width: f32 = 860;
+const mac = @import("builtin").os.tag == .macos;
+const window_width: f32 = if (mac) 936 else 860;
 const window_height: f32 = 700;
 
 const app_permissions = [_][]const u8{ native_sdk.security.permission_command, native_sdk.security.permission_view };
@@ -34,7 +35,7 @@ const dev = @import("builtin").mode == .Debug;
 pub const Effects = native_sdk.Effects(Msg);
 pub const AppUi = canvas.Ui(Msg);
 pub const app_markup = @embedFile("app.native");
-pub const version = "1.11.5";
+pub const version = "1.12.0";
 const SettingsApp = native_sdk.UiAppWithFeatures(Model, Msg, .{ .runtime_markup = dev });
 const CompiledView = canvas.CompiledMarkupView(Model, Msg, app_markup);
 const body_font: canvas.FontId = canvas.min_registered_font_id;
@@ -44,8 +45,8 @@ const fonts = [_]SettingsApp.FontRegistration{
     .{ .id = heading_font, .name = "Makira Bold", .ttf = @embedFile("fonts/Makira-Bold.ttf") },
 };
 const Buffer = canvas.TextBuffer;
-const Page = enum { general, appearance, behavior, sound, platform };
-const Action = enum { read, save, validate, status, start, stop, check_updates, update, kde_setup, kde_remove, sway_setup, sway_remove, hyprland_setup, hyprland_remove, gnome_setup, gnome_remove, pointer_request, pointer_cancel };
+const Page = enum { home, general, appearance, behavior, sound, platform };
+const Action = enum { read, profile, undo, preview, quit, save, validate, status, start, stop, check_updates, update, kde_setup, kde_remove, sway_setup, sway_remove, hyprland_setup, hyprland_remove, gnome_setup, gnome_remove, pointer_request, pointer_cancel };
 
 pub const Field = struct {
     index: usize = 0,
@@ -83,7 +84,29 @@ pub const Field = struct {
     }
 };
 
+const ProfileAction = enum { apply, add, rename, delete };
+pub const Profile = struct {
+    index: usize = 0,
+    name_buffer: Buffer(48) = .{},
+    pub fn name(p: *const Profile) []const u8 {
+        return p.name_buffer.text();
+    }
+};
+
 pub const Msg = union(enum) {
+    home,
+    quiet,
+    everyday,
+    playful,
+    preset: usize,
+    new_profile,
+    rename: usize,
+    remove: usize,
+    profile_input: canvas.TextInputEvent,
+    profile_done,
+    profile_cancel,
+    undo,
+    quit,
     general,
     appearance,
     behavior,
@@ -128,11 +151,28 @@ pub const Msg = union(enum) {
 
 pub const Model = struct {
     // Used by derived view methods or the stdio lifecycle, never bound directly.
-    pub const view_unbound = .{ "fields", "field_count", "page", "service", "config_path", "revision", "version", "status_buffer", "runtime_buffer", "update_buffer", "integration_buffer", "sway_buffer", "hyprland_buffer", "gnome_buffer", "pointer_buffer", "pointer_request_available", "pointer_cancel_available", "loaded", "request_id", "editing", "edit_buffer", "update_available", "update_managed", "system_appearance" };
+    pub const view_unbound = .{ "quit_pending", "auto_start", "known", "running", "requested", "accepted", "preview_bytes", "previous", "has_undo", "profile_rows", "profile_count", "profile_name", "profile_index", "profile_action", "discard_action", "fields", "field_count", "page", "service", "config_path", "revision", "version", "status_buffer", "runtime_buffer", "update_buffer", "integration_buffer", "sway_buffer", "hyprland_buffer", "gnome_buffer", "pointer_buffer", "pointer_request_available", "pointer_cancel_available", "loaded", "request_id", "editing", "edit_buffer", "update_available", "update_managed", "system_appearance" };
     system_appearance: native_sdk.Appearance = .{},
     fields: [64]Field = @splat(.{}),
     field_count: usize = 0,
-    page: Page = .general,
+    page: Page = .home,
+    auto_start: bool = false,
+    quit_pending: bool = false,
+    known: bool = false,
+    running: bool = false,
+    requested: Action = .read,
+    accepted: bool = false,
+    preview_id: u64 = 0,
+    preview_bytes: Buffer(32768) = .{},
+    previous: [64]Buffer(64) = @splat(.{}),
+    has_undo: bool = false,
+    profile_rows: [16]Profile = @splat(.{}),
+    profile_count: usize = 0,
+    profile_name: Buffer(64) = .{},
+    profile_index: usize = 0,
+    profile_action: ProfileAction = .apply,
+    profile_prompt: bool = false,
+    discard_action: Action = .read,
     service: Buffer(2048) = .{},
     config_path: Buffer(2048) = .{},
     revision: Buffer(80) = .{},
@@ -230,8 +270,57 @@ pub const Model = struct {
     pub fn isPlatform(m: *const Model) bool {
         return m.page == .platform;
     }
-    pub fn isGeneral(m: *const Model) bool {
-        return m.page == .general;
+    pub fn isMac(_: *const Model) bool {
+        return mac;
+    }
+    pub fn isHome(m: *const Model) bool {
+        return m.page == .home;
+    }
+    pub fn showPreview(m: *const Model) bool {
+        return m.preview_id != 0 and (m.page == .home or m.page == .appearance);
+    }
+    pub fn homeTabVariant(m: *const Model) []const u8 {
+        return m.tabVariant(.home);
+    }
+    pub fn stateText(m: *const Model) []const u8 {
+        if (m.busy and (m.requested == .stop or m.requested == .quit)) return "Walking out";
+        if (m.busy and m.requested == .start) return "Walking in";
+        if (!m.known) return "Checking status";
+        return if (m.running) "On desktop" else "Off desktop";
+    }
+    pub fn canUndo(m: *const Model) bool {
+        return m.has_undo and !m.dirty() and !m.busy;
+    }
+    pub fn profiles(m: *const Model) []const Profile {
+        return m.profile_rows[0..m.profile_count];
+    }
+    pub fn deleting(m: *const Model) bool {
+        return m.profile_action == .delete;
+    }
+    pub fn profileName(m: *const Model) []const u8 {
+        return m.profile_name.text();
+    }
+    pub fn promptTitle(m: *const Model) []const u8 {
+        return switch (m.profile_action) {
+            .rename => "Rename profile",
+            .delete => "Delete this profile?",
+            else => "Save current settings as a profile",
+        };
+    }
+    pub fn discardLabel(m: *const Model) []const u8 {
+        return switch (m.discard_action) {
+            .profile => "Discard and switch",
+            .quit => "Discard and quit",
+            else => "Discard and reload",
+        };
+    }
+    pub fn previewTitle(m: *const Model) []const u8 {
+        if (m.isHome()) return if (m.running) "Your goose is out and about" else "Your desktop companion";
+        return "Appearance preview";
+    }
+    pub fn previewDetail(m: *const Model) []const u8 {
+        if (!m.isHome()) return "Turn on custom colors to preview your palette before saving.";
+        return if (m.running) "Close settings to leave Goose running. Quit to walk it home." else "Start Goose to see it walk in from the edge of your screen.";
     }
     pub fn canEdit(m: *const Model) bool {
         return m.loaded and !m.busy;
@@ -250,12 +339,24 @@ pub const Model = struct {
     }
     pub fn heading(m: *const Model) []const u8 {
         return switch (m.page) {
+            .home => "Home",
             .general => "General",
             .appearance => "Appearance",
             .behavior => "Behavior",
             .sound => "Sound & manners",
             .platform => "Platform & status",
         };
+    }
+    pub fn quick(m: *const Model, arena: std.mem.Allocator) []const Field {
+        const rows = arena.alloc(Field, 3) catch return &.{};
+        var count: usize = 0;
+        for (m.fields[0..m.field_count]) |f| {
+            if (count < rows.len and (std.mem.eql(u8, f.key(), "audio.enabled") or std.mem.eql(u8, f.key(), "appearance.calm_goose") or std.mem.eql(u8, f.key(), "lifecycle.autostart_on_login"))) {
+                rows[count] = f;
+                count += 1;
+            }
+        }
+        return rows[0..count];
     }
     pub fn visible(m: *const Model, arena: std.mem.Allocator) []const Field {
         const rows = arena.alloc(Field, m.field_count) catch return &.{};
@@ -287,9 +388,39 @@ pub const Model = struct {
         return m.tabVariant(.platform);
     }
     fn tabVariant(m: *const Model, page: Page) []const u8 {
-        return if (m.page == page) "secondary" else "ghost";
+        return if (m.page == page) (if (mac) "primary" else "secondary") else "ghost";
     }
 };
+
+fn chooseProfile(m: *Model, action: ProfileAction, index: usize, fx: *Effects) void {
+    if (!m.canEdit()) return;
+    if (action != .apply and m.dirty()) {
+        m.status_buffer.set("Save or discard your changes before managing profiles.");
+        return;
+    }
+    m.profile_action = action;
+    m.profile_index = index;
+    if (action == .apply) {
+        m.discard_action = .profile;
+        if (m.dirty()) m.discard_prompt = true else submit(m, .profile, fx);
+        return;
+    }
+    m.profile_name.set(if (action == .add) "" else m.profile_rows[index - 3].name());
+    m.profile_prompt = true;
+}
+
+fn showPreview(m: *Model, fx: *Effects) !void {
+    if (m.preview_bytes.len == 0) return;
+    const encoded = m.preview_bytes.text();
+    const decoder = std.base64.standard.Decoder;
+    var bytes: [24576]u8 = undefined;
+    const len = try decoder.calcSizeForSlice(encoded);
+    try decoder.decode(bytes[0..len], encoded);
+    const id: u64 = if (m.preview_id == 1) 2 else 1;
+    _ = try fx.registerImageBytes(id, bytes[0..len]);
+    if (m.preview_id != 0) _ = fx.unregisterImage(m.preview_id);
+    m.preview_id = id;
+}
 
 fn boot(model: *Model, fx: *Effects) void {
     submit(model, .read, fx);
@@ -298,6 +429,39 @@ fn boot(model: *Model, fx: *Effects) void {
 pub fn update(model: *Model, msg: Msg, fx: *Effects) void {
     switch (msg) {
         .system_appearance => |appearance| model.system_appearance = appearance,
+        .home => {
+            model.page = .home;
+            submit(model, .status, fx);
+        },
+        .quiet => chooseProfile(model, .apply, 0, fx),
+        .everyday => chooseProfile(model, .apply, 1, fx),
+        .playful => chooseProfile(model, .apply, 2, fx),
+        .preset => |i| chooseProfile(model, .apply, i, fx),
+        .new_profile => chooseProfile(model, .add, 0, fx),
+        .rename => |i| chooseProfile(model, .rename, i, fx),
+        .remove => |i| chooseProfile(model, .delete, i, fx),
+        .profile_input => |edit| model.profile_name.apply(edit),
+        .profile_cancel => model.profile_prompt = false,
+        .profile_done => {
+            model.profile_prompt = false;
+            if (model.profile_name.truncated) {
+                model.status_buffer.set("Choose a shorter profile name.");
+                return;
+            }
+            submit(model, .profile, fx);
+        },
+        .undo => if (model.canUndo()) {
+            submit(model, .undo, fx);
+        },
+        .quit => {
+            if (model.busy) {
+                model.quit_pending = true;
+                return;
+            }
+            if (model.hasEditor() or model.profile_prompt or model.kde_prompt or model.sway_prompt or model.hyprland_prompt or model.gnome_prompt) return;
+            model.discard_action = .quit;
+            if (model.dirty()) model.discard_prompt = true else submit(model, .quit, fx);
+        },
         .general => model.page = .general,
         .appearance => model.page = .appearance,
         .behavior => model.page = .behavior,
@@ -305,6 +469,8 @@ pub fn update(model: *Model, msg: Msg, fx: *Effects) void {
         .platform => model.page = .platform,
         .toggle => |i| if (model.canEdit() and i < model.field_count and model.fields[i].isToggle()) {
             model.fields[i].value_buffer.set(if (model.fields[i].checked()) "false" else "true");
+            model.has_undo = false;
+            if (std.mem.eql(u8, model.fields[i].key(), "behavior.use_custom_colors")) submit(model, .preview, fx);
         },
         .edit => |i| if (model.canEdit() and i < model.field_count) {
             model.editing = i;
@@ -319,16 +485,19 @@ pub fn update(model: *Model, msg: Msg, fx: *Effects) void {
             }
             model.fields[i].value_buffer.set(model.edit_buffer.text());
             model.editing = null;
+            model.has_undo = false;
+            if (model.fields[i].kind == .color) submit(model, .preview, fx);
         },
         .reload => if (!model.busy) {
+            model.discard_action = .read;
             if (model.dirty()) model.discard_prompt = true else submit(model, .read, fx);
         },
         .discard => {
             model.discard_prompt = false;
-            submit(model, .read, fx);
+            submit(model, model.discard_action, fx);
         },
         .keep_draft => model.discard_prompt = false,
-        .save => if (model.canSave()) {
+        .save => if (model.canSave() and !model.hasEditor() and !model.profile_prompt and !model.discard_prompt) {
             submit(model, .save, fx);
         },
         .refresh => submit(model, .status, fx),
@@ -394,14 +563,37 @@ pub fn update(model: *Model, msg: Msg, fx: *Effects) void {
         .stop => submit(model, .stop, fx),
         .completed => |exit| {
             model.busy = false;
+            const pending = model.quit_pending;
+            model.quit_pending = false;
             if (exit.reason != .exited or exit.code != 0 or exit.output_truncated) {
                 model.status_buffer.set(if (exit.stderr_tail.len > 0) exit.stderr_tail else "The settings service did not complete. Reload to retry.");
                 return;
             }
+            model.accepted = false;
+            model.preview_bytes.set("");
             acceptResponse(model, exit.output) catch |err| {
                 var buffer: [256]u8 = undefined;
                 model.status_buffer.set(std.fmt.bufPrint(&buffer, "Cannot read settings response: {s}", .{@errorName(err)}) catch "Invalid settings response.");
+                return;
             };
+            if (!model.accepted) return;
+            showPreview(model, fx) catch {
+                model.status_buffer.set("Could not display the preview.");
+            };
+            if (model.requested == .quit) {
+                fx.quitApp();
+                return;
+            }
+            if (pending) {
+                model.auto_start = false;
+                model.discard_action = .quit;
+                if (model.dirty()) model.discard_prompt = true else submit(model, .quit, fx);
+                return;
+            }
+            if (model.requested == .read and model.auto_start) {
+                model.auto_start = false;
+                if (model.known and !model.running) submit(model, .start, fx);
+            }
         },
     }
 }
@@ -423,6 +615,7 @@ fn submit(model: *Model, action: Action, fx: *Effects) void {
         model.status_buffer.set("Too many changes for one save. Save a smaller group first.");
         return;
     }
+    model.requested = action;
     model.busy = true;
     model.status_buffer.set(if (action == .check_updates) "Checking for updates..." else "Working...");
     const basic = [_][]const u8{ model.service.text(), "__settings-service" };
@@ -432,21 +625,30 @@ fn submit(model: *Model, action: Action, fx: *Effects) void {
 
 fn requestJson(model: *const Model, action: Action, allocator: std.mem.Allocator) ![]const u8 {
     var command = std.json.ObjectMap{};
-    try command.put(allocator, "op", .{ .string = @tagName(action) });
-    if (action == .save or action == .validate) {
+    try command.put(allocator, "op", .{ .string = if (action == .undo) "save" else @tagName(action) });
+    if (action == .profile) {
+        try command.put(allocator, "revision", .{ .string = model.revision.text() });
+        try command.put(allocator, "action", .{ .string = @tagName(model.profile_action) });
+        try command.put(allocator, "index", .{ .integer = @intCast(model.profile_index) });
+        try command.put(allocator, "name", .{ .string = model.profile_name.text() });
+    }
+    if (action == .save or action == .validate or action == .preview or action == .undo) {
         try command.put(allocator, "revision", .{ .string = model.revision.text() });
         var patch = std.json.ObjectMap{};
         for (model.fields[0..model.field_count]) |*f| {
-            if (!f.changed()) continue;
+            // JSON maps borrow their keys and string values until serialization.
+            const raw = if (action == .undo) model.previous[f.index].text() else f.value();
+            if (action == .preview and f.kind != .color and !std.mem.eql(u8, f.key(), "behavior.use_custom_colors")) continue;
+            if (std.mem.eql(u8, raw, f.original.text())) continue;
             const value: std.json.Value = switch (f.kind) {
-                .toggle => .{ .bool = f.checked() },
+                .toggle => .{ .bool = std.mem.eql(u8, raw, "true") },
                 .number => blk: {
-                    const number = try std.fmt.parseFloat(f64, f.value());
+                    const number = try std.fmt.parseFloat(f64, raw);
                     if (!std.math.isFinite(number)) return error.InvalidNumber;
                     break :blk .{ .float = number };
                 },
-                .color => if (f.nullable and f.value().len == 0) .null else .{ .string = f.value() },
-                .text => .{ .string = f.value() },
+                .color => if (f.nullable and raw.len == 0) .null else .{ .string = raw },
+                .text => .{ .string = raw },
             };
             try patch.put(allocator, f.key(), value);
         }
@@ -483,6 +685,19 @@ pub fn acceptResponse(model: *Model, bytes: []const u8) !void {
     }
     const data = root.object.get("data") orelse return error.MissingData;
     if (data != .object) return error.InvalidData;
+    if (data.object.get("profiles")) |names| {
+        if (names != .array or names.array.items.len > 16) return error.InvalidProfiles;
+        var rows: [16]Profile = @splat(.{});
+        for (names.array.items, 0..) |name, i| {
+            if (name != .string) return error.InvalidProfiles;
+            rows[i].index = i + 3;
+            try copyBounded(&rows[i].name_buffer, name.string);
+        }
+        try copyBounded(&model.revision, string(data, "revision"));
+        model.profile_rows = rows;
+        model.profile_count = names.array.items.len;
+    }
+    try copyBounded(&model.preview_bytes, string(data, "preview"));
     if (data.object.get("fields")) |fields| {
         if (fields != .array or fields.array.items.len > model.fields.len) return error.TooManyFields;
         // Parse into a separate draft so a malformed reply never partially replaces edits.
@@ -504,6 +719,13 @@ pub fn acceptResponse(model: *Model, bytes: []const u8) !void {
             f.original.set(display);
         }
         try copyBounded(&model.revision, string(data, "revision"));
+        model.has_undo = model.requested == .profile and model.profile_action == .apply and model.field_count == fields.array.items.len;
+        if (model.has_undo) {
+            for (model.fields[0..model.field_count], 0..) |f, i| {
+                if (!std.mem.eql(u8, f.key(), next[i].key())) model.has_undo = false;
+                model.previous[i] = f.original;
+            }
+        }
         model.fields = next.*;
         model.field_count = fields.array.items.len;
         model.version.set(string(data, "version"));
@@ -511,6 +733,8 @@ pub fn acceptResponse(model: *Model, bytes: []const u8) !void {
     }
     if (data.object.get("runtime")) |runtime| {
         const runtime_error = string(runtime, "error");
+        model.known = flag(runtime, "available");
+        model.running = flag(runtime, "running");
         const description = if (runtime_error.len > 0)
             try std.fmt.allocPrint(allocator, "Goose status unavailable\n{s}\nSettings remain editable. Refresh to try again.", .{runtime_error})
         else
@@ -598,6 +822,13 @@ pub fn acceptResponse(model: *Model, bytes: []const u8) !void {
             }
         }
     }
+    model.accepted = true;
+    const profile_error = string(data, "profile_error");
+    if (profile_error.len > 0) {
+        model.profile_count = 0;
+        model.status_buffer.set(profile_error);
+        return;
+    }
     const message = string(data, "message");
     const warning = string(data, "warning");
     const restart = data.object.get("restart_required");
@@ -611,8 +842,23 @@ fn copyBounded(buffer: anytype, value: []const u8) !void {
     buffer.set(value);
 }
 
+fn menuCommand(name: []const u8) ?Msg {
+    if (std.mem.eql(u8, name, "goose.quit")) return .quit;
+    if (std.mem.eql(u8, name, "goose.save")) return .save;
+    return null;
+}
+
 fn appearanceChanged(appearance: native_sdk.Appearance) ?Msg {
     return .{ .system_appearance = appearance };
+}
+
+// Only the native host knows the selected system accent. Resolve on
+// appearance changes in the main-thread view lifecycle, never in the engine.
+extern fn goose_macos_accent() u32;
+fn systemAccent() canvas.Color {
+    if (!mac) return canvas.Color.rgb8(252, 121, 39);
+    const rgb: u32 = if (@import("builtin").is_test) 0x007aff else goose_macos_accent();
+    return canvas.Color.rgb8(@truncate(rgb >> 16), @truncate(rgb >> 8), @truncate(rgb));
 }
 
 pub fn designTokens(model: *const Model) canvas.DesignTokens {
@@ -624,7 +870,18 @@ pub fn designTokens(model: *const Model) canvas.DesignTokens {
         .reduce_motion = appearance.reduce_motion,
     });
     if (!appearance.high_contrast) {
-        tokens = tokens.withOverrides(canvas.accentOverrides(canvas.Color.rgb8(252, 121, 39), scheme));
+        tokens = tokens.withOverrides(canvas.accentOverrides(systemAccent(), scheme));
+        if (mac) {
+            const dark = scheme == .dark;
+            tokens.colors.background = if (dark) canvas.Color.rgb8(30, 30, 32) else canvas.Color.rgb8(245, 245, 247);
+            tokens.colors.surface = if (dark) canvas.Color.rgb8(42, 42, 45) else canvas.Color.rgb8(255, 255, 255);
+            tokens.controls.panel.background = tokens.colors.surface;
+            tokens.controls.button_secondary.background = if (dark) canvas.Color.rgb8(67, 67, 72) else canvas.Color.rgb8(237, 237, 240);
+            tokens.controls.switch_control.foreground = canvas.Color.rgb8(255, 255, 255);
+            tokens.controls.switch_control.background = if (dark) canvas.Color.rgb8(91, 91, 96) else canvas.Color.rgb8(189, 189, 194);
+            tokens.radius.md = 7;
+            tokens.radius.lg = 9;
+        }
     }
     tokens.typography.font_id = body_font;
     tokens.typography.bold_font_id = heading_font;
@@ -666,6 +923,7 @@ pub fn main(init: std.process.Init) !void {
         .init_fx = boot,
         .tokens_fn = designTokens,
         .on_appearance = appearanceChanged,
+        .on_command = menuCommand,
         .fonts = &fonts,
         .view = CompiledView.build,
         .markup = if (dev) .{ .source = app_markup, .watch_path = "src/app.native", .io = init.io } else null,
@@ -679,9 +937,12 @@ pub fn main(init: std.process.Init) !void {
     defer std.heap.page_allocator.free(service);
     if (service.len > 2048) return error.ExecutablePathTooLong;
     app_state.model.service.set(service);
-    if (args.len > 1) {
-        if (args.len != 3 or !std.mem.eql(u8, args[1], "--config") or args[2].len > 2048) return error.InvalidArguments;
-        app_state.model.config_path.set(args[2]);
+    const open_app = args.len > 1 and std.mem.eql(u8, args[1], "--open-app");
+    app_state.model.auto_start = open_app;
+    const offset: usize = if (open_app) 2 else 1;
+    if (args.len > offset) {
+        if (args.len != offset + 2 or !std.mem.eql(u8, args[offset], "--config") or args[offset + 1].len > 2048) return error.InvalidArguments;
+        app_state.model.config_path.set(args[offset + 1]);
     }
 
     try runner.runWithOptions(app_state.app(), .{

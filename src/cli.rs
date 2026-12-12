@@ -10,7 +10,7 @@ use std::path::PathBuf;
     name = "goose",
     version,
     about = "A desktop goose for your screen",
-    after_help = "Open Goose from your applications menu, or run `goose` to open its controls.\n\nGoose-speak:\n  goose start | plz                  Start the goose\n  goose bad | no | no honk          Walk offscreen, then stop\n  goose exit | quit                 Walk offscreen, then stop\n  goose stop | exit | quit --force  Stop immediately\n  goose do honk                     Poke a honk\n  goose config                      Open the secondary terminal settings\n\nCompatible command names: goose, honk300, honk."
+    after_help = "Open Goose from the applications menu or run `goose` to start and show controls. Use `goose settings` for controls only.\n\nGoose-speak:\n  goose start | plz                  Start the goose\n  goose bad | no | no honk          Walk offscreen, then stop\n  goose exit | quit                 Walk offscreen, then stop\n  goose stop | exit | quit --force  Stop immediately\n  goose do honk                     Poke a honk\n  goose config                      Open the secondary terminal settings\n\nCompatible command names: goose, honk300, honk."
 )]
 pub struct Cli {
     #[command(subcommand)]

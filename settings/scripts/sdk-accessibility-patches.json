@@ -214,6 +214,14 @@
       {
         "before": "        element.accessibilityFocused = (node.state_flags & NATIVE_SDK_APPKIT_WIDGET_STATE_FOCUSED) != 0;",
         "after": "        [element honkApplyPublishedFocus:(node.state_flags & NATIVE_SDK_APPKIT_WIDGET_STATE_FOCUSED) != 0];"
+      },
+      {
+        "before": "    [appMenu addItem:[self menuItem:[NSString stringWithFormat:@\"Quit %@\", self.displayName] action:@selector(terminate:) key:@\"q\" modifiers:NSEventModifierFlagCommand]];",
+        "after": "    NSMenuItem *gooseSave = [self menuItem:@\"Save & Apply\" action:@selector(menuCommandItemClicked:) key:@\"s\" modifiers:NSEventModifierFlagCommand];\n    gooseSave.representedObject = @\"goose.save\";\n    [appMenu addItem:gooseSave];\n    [appMenu addItem:[self menuItem:@\"Close Settings\" action:@selector(performClose:) key:@\"w\" modifiers:NSEventModifierFlagCommand]];\n    [appMenu addItem:[NSMenuItem separatorItem]];\n    NSMenuItem *gooseQuit = [self menuItem:@\"Quit Goose\" action:@selector(menuCommandItemClicked:) key:@\"q\" modifiers:NSEventModifierFlagCommand];\n    gooseQuit.representedObject = @\"goose.quit\";\n    [appMenu addItem:gooseQuit];"
+      },
+      {
+        "before": "#import <AppKit/AppKit.h>",
+        "after": "#import <AppKit/AppKit.h>\n\n// A scalar crosses the ABI. AppKit retains ownership of all colors.\nuint32_t goose_macos_accent(void) {\n    NSColor *color = [NSColor.controlAccentColor colorUsingColorSpace:NSColorSpace.sRGBColorSpace];\n    if (!color) return 0x007aff;\n    return ((uint32_t)lround(color.redComponent * 255.0) << 16)\n         | ((uint32_t)lround(color.greenComponent * 255.0) << 8)\n         | (uint32_t)lround(color.blueComponent * 255.0);\n}"
       }
     ]
   }

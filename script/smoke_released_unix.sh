@@ -123,12 +123,16 @@ PY
   cmp "$AUTOSTART_BASELINE" "$AUTOSTART"
 
   if [ "$OS" = Linux ]; then
+    desktop_action=""
+    case "$VERSION" in
+      1.[0-9].*|1.10.*|1.11.*) desktop_action=" settings" ;;
+    esac
     require_file "$DESKTOP"
     grep -F 'X-Honk300-Managed=true' "$DESKTOP" >/dev/null
-    grep -Fx "Exec=\"$BINARY\" settings" "$DESKTOP" >/dev/null
+    grep -Fx "Exec=\"$BINARY\"$desktop_action" "$DESKTOP" >/dev/null
     require_file "$IDENTITY_DESKTOP"
     grep -Fx 'NoDisplay=true' "$IDENTITY_DESKTOP" >/dev/null
-    grep -Fx "Exec=\"$BINARY\" settings" "$IDENTITY_DESKTOP" >/dev/null
+    grep -Fx "Exec=\"$BINARY\"$desktop_action" "$IDENTITY_DESKTOP" >/dev/null
     [ -L "$THEMED_ICON" ] && [ "$(readlink "$THEMED_ICON")" = "$DEST/current/icon.png" ]
     cmp "$THEMED_ICON" "$PROJECT_ROOT/settings/assets/icon.png"
   else

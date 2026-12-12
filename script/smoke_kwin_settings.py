@@ -51,7 +51,7 @@ def qualify(binary, evidence, wait, call, GLib):
         assert node.get_action_iface().do_action(0), name
 
     try:
-        wait(lambda: find('First wander (seconds)'), 'loaded KDE settings')
+        wait(lambda: find('Start at login'), 'loaded KDE settings')
         invoke('Appearance')
         toggle = wait(lambda: find('Reduced motion', Atspi.Role.TOGGLE_BUTTON), 'appearance draft')
         assert not toggle.get_state_set().contains(Atspi.StateType.PRESSED)

@@ -3563,7 +3563,7 @@ fn linux_autostart_path() -> Result<PathBuf, DynError> {
 
 #[cfg(any(test, target_os = "linux"))]
 fn linux_desktop_entry(exe: &Path, icon: &Path, autostart: bool) -> String {
-    let operation = if autostart { "start" } else { "settings" };
+    let operation = if autostart { " start" } else { "" };
     let icon = icon
         .to_string_lossy()
         .replace('\\', "\\\\")
@@ -3571,7 +3571,7 @@ fn linux_desktop_entry(exe: &Path, icon: &Path, autostart: bool) -> String {
         .replace('\r', "\\r")
         .replace('\t', "\\t");
     format!(
-        "[Desktop Entry]\nType=Application\nName=Goose\nComment=Desktop goose for your screen\nExec={} {operation}\nIcon={icon}\nTerminal=false\nCategories=Utility;\nStartupNotify=false\nStartupWMClass={LINUX_APPLICATION_ID}\nX-GNOME-Autostart-enabled=true\nX-Honk300-Owner={OWNERSHIP_MARKER}\n",
+        "[Desktop Entry]\nType=Application\nName=Goose\nComment=Desktop goose for your screen\nExec={}{operation}\nIcon={icon}\nTerminal=false\nCategories=Utility;\nStartupNotify=false\nStartupWMClass={LINUX_APPLICATION_ID}\nX-GNOME-Autostart-enabled=true\nX-Honk300-Owner={OWNERSHIP_MARKER}\n",
         desktop_exec_quote(exe)
     )
 }

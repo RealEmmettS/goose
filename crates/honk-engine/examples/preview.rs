@@ -64,6 +64,7 @@ fn main() {
     // `-- <out-dir> frames` exports crisp site/marketing assets (walk spritesheet + poses).
     match std::env::args().nth(2).as_deref() {
         Some("review") => return review::export(&out),
+        Some("lifecycle") => return review::lifecycle(&out),
         Some("big") => return big_strip(&out),
         Some("walk") => return walk_strip(&out),
         Some("frames") => return export_frames(&out),

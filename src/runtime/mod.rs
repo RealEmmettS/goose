@@ -8,6 +8,9 @@ mod windows_profile;
 pub mod macos;
 
 #[cfg(target_os = "macos")]
+mod macos_profile;
+
+#[cfg(target_os = "macos")]
 mod macos_accessibility;
 
 #[cfg(target_os = "linux")]

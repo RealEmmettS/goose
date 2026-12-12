@@ -113,7 +113,7 @@ preserve = "untouched"
         control('integrations', 'kde', 'setup')
         expect('denied', 'window setup does not grant pointer permission')
         ui = launch(settings, 'settings', '--config', str(config))
-        wait(lambda: find('First wander (seconds)'), 'loaded actual settings')
+        wait(lambda: find('Start at login'), 'loaded actual settings')
         invoke('Appearance')
         toggle = wait(lambda: find('Reduced motion', Atspi.Role.TOGGLE_BUTTON), 'appearance draft')
         assert not toggle.get_state_set().contains(Atspi.StateType.PRESSED)

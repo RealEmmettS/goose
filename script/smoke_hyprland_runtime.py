@@ -152,7 +152,7 @@ preserve = "untouched"
         expect('unsupported', 'default-off observations')
         assert not workers(), thread_states[-1]
         ui, _ = launch(settings, 'settings', '--config', str(config))
-        wait(lambda: find('First wander (seconds)'), 'actual loaded settings')
+        wait(lambda: find('Start at login'), 'actual loaded settings')
         invoke('Appearance')
         toggle = wait(lambda: find('Reduced motion', Atspi.Role.TOGGLE_BUTTON), 'appearance draft')
         assert toggle.get_action_iface().do_action(0)

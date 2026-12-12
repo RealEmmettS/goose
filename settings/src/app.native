@@ -1,11 +1,43 @@
 <stack>
-  <column gap="16" padding="24">
-    <row gap="16" cross="center">
-      <text size="heading" grow="1"><span weight="bold">Goose</span></text>
-      <text>v{versionText}</text>
+  <row>
+  <if test="{isMac}">
+    <panel width="204" padding="14"><column gap="10">
+      <text size="heading"><span weight="bold">Goose</span></text>
+      <separator/>
+      <button width="176" icon="panel-left" variant="{homeTabVariant}" selected="{page == 'home'}" on-press="home">Home</button>
+      <button width="176" icon="settings" variant="{generalTabVariant}" selected="{page == 'general'}" on-press="general">General</button>
+      <button width="176" icon="eye" variant="{appearanceTabVariant}" selected="{page == 'appearance'}" on-press="appearance">Appearance</button>
+      <button width="176" icon="shuffle" variant="{behaviorTabVariant}" selected="{page == 'behavior'}" on-press="behavior">Behavior</button>
+      <button width="176" icon="volume" variant="{soundTabVariant}" selected="{page == 'sound'}" on-press="sound">Sound & manners</button>
+      <button width="176" icon="info" variant="{platformTabVariant}" selected="{page == 'platform'}" on-press="platform">Platform & status</button>
+      <spacer grow="1"/>
+      <separator/>
+      <row gap="12" cross="center">
+        <text grow="1">v{versionText}</text>
+        <button variant="ghost" disabled="{busy}" on-press="quit">Quit Goose</button>
+      </row>
+    </column></panel>
+  </if>
+  <column gap="14" padding="22" grow="1">
+    <row gap="12" cross="center">
+      <if test="{isMac}"><text size="lg"><span weight="bold">{heading}</span></text></if>
+      <else>
+        <text size="heading"><span weight="bold">Goose</span></text>
+        <text>v{versionText}</text>
+      </else>
+      <spacer grow="1"/>
+      <text>{stateText}</text>
+      <if test="{known}">
+        <if test="{running}"><button variant="primary" disabled="{busy}" on-press="stop">Stop goose</button></if>
+        <else><button variant="primary" disabled="{not canEdit}" on-press="start">Start goose</button></else>
+      </if>
+      <else><button disabled="{busy}" on-press="refresh">Refresh status</button></else>
+      <if test="{not isMac}"><button variant="ghost" disabled="{busy}" on-press="quit">Quit Goose</button></if>
       <if test="{dirty}"><badge>Unsaved changes</badge></if>
     </row>
-    <row gap="6">
+    <if test="{not isMac}">
+    <row gap="4">
+      <button variant="{homeTabVariant}" selected="{page == 'home'}" on-press="home">Home</button>
       <button variant="{generalTabVariant}" selected="{page == 'general'}" on-press="general">General</button>
       <button variant="{appearanceTabVariant}" selected="{page == 'appearance'}" on-press="appearance">Appearance</button>
       <button variant="{behaviorTabVariant}" selected="{page == 'behavior'}" on-press="behavior">Behavior</button>
@@ -13,10 +45,48 @@
       <button variant="{platformTabVariant}" selected="{page == 'platform'}" on-press="platform">Platform & status</button>
     </row>
     <text size="lg"><span weight="bold">{heading}</span></text>
+    </if>
     <scroll grow="1" key="settings-scroll">
       <column gap="12" padding="8">
-        <if test="{isGeneral}">
-          <row gap="8"><button disabled="{not canEdit}" on-press="start">Start goose</button><button disabled="{not canEdit}" on-press="stop">Stop goose</button></row>
+        <if test="{showPreview}">
+          <panel padding="12"><row gap="16" cross="center">
+            <image image="{preview_id}" width="160" height="140" label="Goose preview"/>
+            <column grow="1" gap="8">
+              <text size="lg"><span weight="bold">{previewTitle}</span></text>
+              <text wrap="true">{previewDetail}</text>
+              <if test="{isHome}"><row><button variant="secondary" on-press="appearance">Customize appearance</button></row></if>
+            </column>
+          </row></panel>
+        </if>
+        <if test="{isHome}">
+          <panel padding="14"><row gap="26" cross="center">
+            <for each="quick" key="key" as="f">
+              <switch checked="{f.checked}" disabled="{not canEdit}" on-toggle="toggle:{f.index}">{f.label}</switch>
+            </for>
+          </row></panel>
+          <panel padding="14"><column gap="10">
+          <row cross="center" gap="12">
+            <text size="lg"><span weight="bold">Presets</span></text>
+            <text grow="1">Apply immediately</text>
+            <if test="{canUndo}"><button variant="secondary" on-press="undo">Undo switch</button></if>
+          </row>
+          <row gap="16">
+            <column grow="1" gap="6"><button disabled="{not canEdit}" on-press="quiet">Quiet</button><text>Calm and silent</text></column>
+            <column grow="1" gap="6"><button disabled="{not canEdit}" on-press="everyday">Everyday</button><text>Gentle reactions</text></column>
+            <column grow="1" gap="6"><button disabled="{not canEdit}" on-press="playful">Playful</button><text>Bolder moods</text></column>
+          </row>
+          </column></panel>
+          <row cross="center">
+            <text size="lg" grow="1"><span weight="bold">My profiles</span></text>
+            <button variant="secondary" disabled="{not canEdit}" on-press="new_profile">Save profile</button>
+          </row>
+          <for each="profiles" key="name" as="p">
+            <row cross="center" gap="12">
+              <button grow="1" disabled="{not canEdit}" on-press="preset:{p.index}">{p.name}</button>
+              <button variant="ghost" disabled="{not canEdit}" on-press="rename:{p.index}">Rename</button>
+              <button variant="ghost" disabled="{not canEdit}" on-press="remove:{p.index}">Delete</button>
+            </row>
+          </for>
         </if>
         <if test="{isPlatform}">
           <text wrap="true">{runtime}</text>
@@ -72,10 +142,14 @@
           <separator/>
         </if>
         <for each="visible" key="key" as="f">
-          <column gap="4">
+          <panel padding="12"><column gap="4">
             <row gap="12" cross="center">
               <if test="{f.isToggle}">
-                <switch checked="{f.checked}" disabled="{not canEdit}" on-toggle="toggle:{f.index}">{f.label}</switch>
+                <if test="{isMac}">
+                  <text grow="1">{f.label}</text>
+                  <switch label="{f.label}" checked="{f.checked}" disabled="{not canEdit}" on-toggle="toggle:{f.index}"/>
+                </if>
+                <else><switch checked="{f.checked}" disabled="{not canEdit}" on-toggle="toggle:{f.index}">{f.label}</switch></else>
               </if>
               <else>
                 <text grow="1">{f.label}</text>
@@ -84,7 +158,7 @@
               <if test="{f.changed}"><badge>Changed</badge></if>
             </row>
             <if test="{f.hasHelp}"><text wrap="true">{f.help}</text></if>
-          </column>
+          </column></panel>
         </for>
       </column>
     </scroll>
@@ -96,6 +170,23 @@
       <button variant="primary" disabled="{not canSave}" on-press="save">Save & apply</button>
     </row>
   </column>
+  </row>
+  <if test="{profile_prompt}">
+    <column main="center" cross="center">
+      <dialog on-dismiss="profile_cancel" label="Manage profile" width="460" height="210">
+        <column gap="16" padding="24">
+          <text size="lg"><span weight="bold">{promptTitle}</span></text>
+          <if test="{deleting}"><text wrap="true">{profileName}</text></if>
+          <else><text-field label="Profile name" text="{profileName}" on-input="profile_input" on-submit="profile_done" autofocus="true"/></else>
+          <row gap="8">
+            <button on-press="profile_cancel">Cancel</button>
+            <if test="{deleting}"><button variant="destructive" on-press="profile_done">Delete profile</button></if>
+            <else><button variant="primary" on-press="profile_done">Save name</button></else>
+          </row>
+        </column>
+      </dialog>
+    </column>
+  </if>
   <if test="{hasEditor}">
     <column main="center" cross="center">
     <dialog on-dismiss="edit_cancel" label="Edit setting" width="460" height="240">
@@ -110,7 +201,7 @@
   <if test="{discard_prompt}">
     <column main="center" cross="center">
     <dialog on-dismiss="keep_draft" label="Unsaved changes" width="460" height="170">
-      <column gap="16" padding="24"><text wrap="true">Reloading will discard your unsaved changes.</text><row gap="8"><button on-press="keep_draft">Keep editing</button><button variant="destructive" on-press="discard">Discard and reload</button></row></column>
+      <column gap="16" padding="24"><text wrap="true">Continuing will discard your unsaved changes.</text><row gap="8"><button on-press="keep_draft">Keep editing</button><button variant="destructive" on-press="discard">{discardLabel}</button></row></column>
     </dialog>
     </column>
   </if>

@@ -44,7 +44,7 @@ tiny-skia = { version = "0.11", features = ["png-format"] }
 # Windows overlay; M10 adds CLI/IPC control, and M12 owns the full config TUI.
 [package]
 name = "honk300"
-version = "1.11.5"
+version = "1.12.0"
 description = "Cross-platform Desktop Goose — a procedural goose that roams your screen"
 edition.workspace = true
 rust-version.workspace = true
@@ -88,6 +88,7 @@ name = "honk300-app"
 path = "src/bin/honk300-app.rs"
 
 [dependencies]
+base64 = "0.22"
 clap = { version = "4.6.1", features = ["derive"] }
 crossterm = "0.29"
 honk-config = { path = "crates/honk-config" }
@@ -123,7 +124,6 @@ rodio = "0.20"
 
 [target.'cfg(target_os = "linux")'.dependencies]
 honk-platform-linux = { path = "crates/honk-platform-linux" }
-base64 = "0.22"
 
 [target.'cfg(unix)'.dependencies]
 libc = "0.2"

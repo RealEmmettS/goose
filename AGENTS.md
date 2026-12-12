@@ -60,9 +60,10 @@ the readiness records.
 - `src/runtime/` shares ordering and bounded rendering across platform adapters. Use one overlay
   per monitor, signed desktop coordinates, on-dirty/rate-capped presentation, and bounded buffers.
 - Shared crates own configuration, TUI, and IPC. `settings/` is the primary graphical control surface, implemented as a separate pinned Native SDK
-  Zig companion using the bounded versioned Rust settings service. Application-menu Goose, bare `goose`, `goose settings`, and tray Configure launch the GUI;
-  `goose config` retains the secondary terminal interface. Explicit start and login startup retain
-  the existing runtime route. ADR 0052 changes entry routing, not shared ownership.
+  Zig companion using the bounded versioned Rust settings service. Application-menu Goose and bare `goose` open Home and start once when stopped.
+  Explicit `goose settings` and tray Configure open controls only. Closing the window leaves the runtime
+  alone. Quit walks the goose out. `goose config` retains the terminal interface. Explicit start and
+  login startup retain the existing runtime route. ADR 0061 extends ADR 0052 for the unreleased build.
 - `docs/history/` preserves the pre-refinement instructions and their detailed release chronology.
   Historical commands and stage descriptions are evidence, not overriding current instructions.
 - Sibling `qube-machine-report`, `qube-network-diagnostics`, and `qube-workbranch-view` repositories
@@ -234,3 +235,7 @@ entry needs a plain-English counterpart explaining what changed and why it helps
 version numbers, file/symbol references, metrics, PR/issue numbers, or jargon. Use Added,
 Improved, Fixed, Removed, Security, or Behind the scenes. Internal changes still get an entry.
 Keep current guidance in README, AGENTS, CLAUDE, ADRs, and the task board consistent.
+
+## Task management system
+
+Work from .tasks/TASKS.md, .tasks/MILESTONES.md and .tasks/CLAUDE.md. Read the active task in .tasks/tasks/<id>.md. Humans and agents share the board, review queue, comments, results and success criteria. Run `node .tasks/board-server.mjs agent help` for revision-checked edits. Setup and operating guide: https://github.com/RealEmmettS/shaughv-tasks/blob/main/AGENT-QUICKSTART.md

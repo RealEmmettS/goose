@@ -127,9 +127,11 @@ pub fn run(
 
     let trace_presence = std::env::var("GITHUB_ACTIONS").as_deref() == Ok("true")
         && std::env::var("HONK300_TRACE_PRESENCE").as_deref() == Ok("1");
+    let mut profile = super::macos_profile::FrameProfile::from_env();
     let mut last_presence_trace = None;
     let mut presence_trace_count = 0;
     loop {
+        let begin = profile.as_ref().map(|_| std::time::Instant::now());
         if !overlay.pump() {
             break;
         }
@@ -404,7 +406,7 @@ pub fn run(
 
         let mut disable_window_watcher = false;
         let dragged_window = match window_watcher.as_mut() {
-            Some(watcher) => match watcher.active_drag() {
+            Some(watcher) => match watcher.active_drag(left_down) {
                 Ok(snapshot) => snapshot,
                 Err(err) => {
                     disable_window_watcher = true;
@@ -521,6 +523,7 @@ pub fn run(
         }
 
         if let Some(dirty) = core.damage(&world, frame) {
+            let render = profile.as_ref().map(|_| std::time::Instant::now());
             let width = dirty.width().ceil().max(1.0) as u32;
             let height = dirty.height().ceil().max(1.0) as u32;
             let origin = dirty.min;
@@ -557,7 +560,19 @@ pub fn run(
             );
             render_hearts(canvas, world.hearts(), world.now(), origin);
             render_sleepies(canvas, world.sleepies(), world.now(), origin);
+            let present = profile.as_ref().map(|_| std::time::Instant::now());
             overlay.present(dirty, canvas)?;
+            if let (Some(profile), Some(begin), Some(render), Some(present)) =
+                (&mut profile, begin, render, present)
+            {
+                profile.record(
+                    begin,
+                    render,
+                    present,
+                    u64::from(width) * u64::from(height),
+                    damage_canvas.allocations(),
+                );
+            }
             core.acknowledge_present();
         }
 
@@ -566,7 +581,7 @@ pub fn run(
             return Ok(());
         }
 
-        std::thread::sleep(core.next_tick_delay());
+        std::thread::sleep(core.next_present_delay());
     }
 
     Ok(())
