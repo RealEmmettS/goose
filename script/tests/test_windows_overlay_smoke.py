@@ -1,5 +1,7 @@
 import importlib.util
+import shutil
 import struct
+import subprocess
 import tempfile
 import unittest
 import zlib
@@ -463,6 +465,35 @@ class WindowsOverlayCaptureAnalyzerTests(unittest.TestCase):
 
 
 class WindowsOverlaySmokeContractTests(unittest.TestCase):
+    def test_tray_probe_reads_empty_missing_and_populated_runtime_logs(self):
+        shell = shutil.which("pwsh")
+        if not shell:
+            self.skipTest("PowerShell Core is unavailable")
+        smoke = (ROOT / "script" / "smoke_windows_overlay.ps1").read_text(encoding="utf-8")
+        # Run only the log reader. No taskbar, runtime or desktop access is needed.
+        start = smoke.index("function Read-TrayRuntimeMessage ")
+        reader = smoke[start:smoke.index("function Test-WindowsTrayRecovery ", start)]
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root / "empty.log").touch()
+            (root / "message.log").write_bytes(b"  restored controls\r\n")
+            probe = root / "read.ps1"
+            probe.write_text(
+                "$ErrorActionPreference = 'Stop'\nSet-StrictMode -Version Latest\n"
+                + reader
+                + """
+if ((Read-TrayRuntimeMessage empty.log) -cne '') { throw 'empty log' }
+if ((Read-TrayRuntimeMessage missing.log) -cne '<runtime stderr unavailable>') { throw 'missing log' }
+if ((Read-TrayRuntimeMessage message.log) -cne 'restored controls') { throw 'populated log' }
+""",
+                encoding="utf-8",
+            )
+            result = subprocess.run(
+                [shell, "-NoProfile", "-NonInteractive", "-File", str(probe)],
+                cwd=root, capture_output=True, text=True, timeout=30,
+            )
+            self.assertEqual(result.returncode, 0, result.stderr)
+
     def test_interactive_full_screen_calibration_is_retired_outside_disposable_ci(self):
         smoke = (ROOT / "script" / "smoke_windows_overlay.ps1").read_text(encoding="utf-8")
         guard = "if ($AllowInteractiveDesktopObscuration -and -not $isGitHubActions)"

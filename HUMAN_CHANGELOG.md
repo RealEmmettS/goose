@@ -18,6 +18,9 @@ has implementation details; [the README](README.md) describes current features a
 - Goose does less repeated work between frames so your computer can rest more often.
 
 ### Behind the scenes
+- The Windows installer check can now finish reading the tray status even when Goose has no errors to report.
+- We checked that the website delivers the right downloads and that updating a Mac keeps your settings and login choices.
+- The release notes show which checks passed and where Goose still uses more memory than we want.
 - New checks help catch stutters, memory growth and awkward entrances before updates go out.
 - Mac accessibility checks now recognize repeated menu links and finish walking through each control once.
 - Checks wait for the window to finish deleting a profile before inspecting the saved settings.

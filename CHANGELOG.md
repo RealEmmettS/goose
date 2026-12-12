@@ -7,6 +7,11 @@ features and installation, and [readiness records](docs/readiness/) for release 
 
 ## [Unreleased]
 
+### Fixed
+- Handle empty runtime logs in the Windows tray verification script. Keep the independent shell probes and all required recovery messages.
+
+## [1.12.0] - 2026-12-12
+
 ### Added
 - Add `goose reset` and a confirmed General action sharing locked, backed-up default restoration, profile removal, conditional reload and receipt-owned login reconciliation.
 - Add Home, quick controls, three presets, revision-checked named profiles, one-switch undo and a production-rendered draft preview. Mac settings use a sidebar, system accent, AppKit menu actions and trailing switches.
@@ -29,6 +34,10 @@ features and installation, and [readiness records](docs/readiness/) for release 
 - Scroll saved profile rows into view before native test clicks on shorter settings panes and verify their complete bounds.
 - Keep the draft authoritative for SDK switches. Scroll clipped native controls into view in fixtures and verify app launch and close independently of held installer leases.
 - Restore blocking reads with bounded deadlines on accepted Unix connections. Validate delayed writes and the new single-argument Linux launcher.
+
+### Behind the scenes
+- Verify the public downloads, website routes and signed Mac update against the tagged release.
+- Record exact-source verification and the Mac resource overruns in the [readiness report](docs/readiness/v1.12.0-readiness.md).
 
 ### Security
 - Update both serde_json locks to 1.0.157 for RUSTSEC-2026-0649, RUSTSEC-2026-0650 and RUSTSEC-2026-0659.

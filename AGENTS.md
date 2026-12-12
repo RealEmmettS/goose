@@ -6,7 +6,13 @@ Honk300 is a cross-platform Rust desktop goose with a procedural renderer and Wi
 macOS, X11, and opt-in reduced Wayland runtimes. **Goose** is the user-facing application name and `goose` is the recommended command.
 `honk300` remains the internal primary binary; `honk` and `goose` remain compatible aliases. The Cargo workspace uses Rust 1.95, edition 2021.
 
-Public stable is v1.11.5, source `04c756188e02a512982d901850ab65fb50f02bfb`. Task #g17 and ADR 0059 cover cross-platform
+Public stable is v1.12.0, source `ebdce7eb41e8b340b2c656689a335409e1562622`. Tasks #g18 through #g21
+cover the Mac and shared runtime improvements, motion, settings and publication. ADR 0061 covers
+Home, app launch, motion, scheduling and backed-up reset. ADR 0062 covers the green launcher and
+separate menu artwork. See `docs/readiness/v1.12.0-readiness.md` for release evidence, including the
+remaining Mac memory and endurance work.
+
+Previous stable was v1.11.5, source `04c756188e02a512982d901850ab65fb50f02bfb`. Task #g17 and ADR 0059 cover cross-platform
 installer compatibility and managed reinstalls. ADR 0060 covers identifying the running Mac app
 when a user launches it through a command alias. See `docs/readiness/v1.11.5-readiness.md` for the release evidence.
 Task #g11 and ADR 0052 track the combined application, icon, leaf and affection update.
@@ -63,7 +69,7 @@ the readiness records.
   Zig companion using the bounded versioned Rust settings service. Application-menu Goose and bare `goose` open Home and start once when stopped.
   Explicit `goose settings` and tray Configure open controls only. Closing the window leaves the runtime
   alone. Quit walks the goose out. `goose config` retains the terminal interface. Explicit start and
-  login startup retain the existing runtime route. ADR 0061 extends ADR 0052 for the unreleased build.
+  login startup retain the existing runtime route. ADR 0061 extends ADR 0052 in v1.12.0.
   Explicit `goose reset`, `setup --reset` and the confirmed General reset back up and replace
   the whole settings document. Preserve personal media, OS grants and install ownership.
 - `docs/history/` preserves the pre-refinement instructions and their detailed release chronology.
