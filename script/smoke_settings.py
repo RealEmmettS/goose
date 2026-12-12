@@ -113,16 +113,21 @@ def main() -> None:
                 assert view and row, "missing settings pane or row"
                 top, height = map(float, view.group(2, 3))
                 y, h = map(float, row.group(1, 2))
-                if top <= y + h / 2 <= top + height:
+                if top <= y and y + h <= top + height:
                     return
-                direction = "increment" if y > top else "decrement"
+                direction = "increment" if y + h > top + height else "decrement"
                 automate("widget-action", "main-canvas", view[1], direction)
                 wait(r'#' + view[1] + r' .*? scroll=\[offset=(?!' + re.escape(view[4]) + r',)[^,]+,')
             raise AssertionError("could not bring settings row into view")
 
         def click(label: str, role: str = "button") -> None:
             identifier = widget(label, role)
-            if label in ("Custom colors", "Body color", "Expressive reactions", "First wander (seconds)"):
+            # The tab strip leaves less vertical room than the Mac sidebar.
+            # A saved profile can be clipped even while Save profile fits.
+            if label in ("Save profile", "At work", "Rename", "Delete", "Sound",
+                         "Quiet", "Playful", "Undo switch", "Custom colors",
+                         "Body color", "Expressive reactions", "Reduced motion",
+                         "First wander (seconds)", "Check for updates"):
                 reveal(identifier)
             automate("widget-click", "main-canvas", identifier)
 
