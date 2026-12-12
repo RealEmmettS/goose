@@ -17,6 +17,7 @@ has implementation details; [the README](README.md) describes current features a
 
 ### Behind the scenes
 - New checks help catch stutters, memory growth and awkward entrances before updates go out.
+- Checks wait for the window to finish deleting a profile before inspecting the saved settings.
 - Settings checks now scroll to saved profiles on smaller screens before trying to select one.
 - Better project tracking and more checks for desktop shortcuts and accessible settings help prevent lost edits and broken controls.
 

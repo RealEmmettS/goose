@@ -22,6 +22,7 @@ features and installation, and [readiness records](docs/readiness/) for release 
 - Rewrite the README around the website’s platform-specific install recommendations, first-run controls and updates. Link the detailed engineering and qualification records.
 
 ### Fixed
+- Require completed profile, modal and draft transitions before native fixture readback, including repeated status messages.
 - Scroll saved profile rows into view before native test clicks on shorter settings panes and verify their complete bounds.
 - Keep the draft authoritative for SDK switches. Scroll clipped native controls into view in fixtures and verify app launch and close independently of held installer leases.
 - Restore blocking reads with bounded deadlines on accepted Unix connections. Validate delayed writes and the new single-argument Linux launcher.

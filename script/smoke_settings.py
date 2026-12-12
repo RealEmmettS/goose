@@ -77,17 +77,17 @@ def main() -> None:
                 return ""
             return current
 
-        def wait(pattern: str, timeout: int = 30) -> str:
+        def wait(pattern: str, timeout: int = 30, *, absent: str = "") -> str:
             deadline = time.monotonic() + timeout
             while time.monotonic() < deadline:
                 assert process.poll() is None, "settings process exited"
                 current = snapshot()
                 errors = re.match(r'ready=true .*? dispatch_errors=(\d+) ', current)
                 assert not errors or errors[1] == "0", current[-6000:]
-                if re.search(pattern, current):
+                if re.search(pattern, current) and (not absent or not re.search(absent, current)):
                     return current
                 time.sleep(0.1)
-            raise AssertionError(f"settings did not show {pattern!r}\n{snapshot()[-6000:]}")
+            raise AssertionError(f"expected {pattern!r} without {absent!r}\n{snapshot()[-6000:]}")
 
         def automate(*arguments: str) -> None:
             subprocess.run(["node", str(cli), "automate", *arguments], cwd=work,
@@ -162,14 +162,15 @@ def main() -> None:
             wait('name="Undo switch"')
             assert not tomllib.loads(config.read_text(encoding="utf-8"))["audio"]["enabled"]
             click("Undo switch")
-            wait(r'role=text name="Saved\.')
+            wait(r'role=text name="Saved\.', absent='role=button name="Undo switch"')
             assert tomllib.loads(config.read_text(encoding="utf-8"))["audio"]["enabled"]
             click("Sound", "switch")
+            wait('role=text name="Unsaved changes"')
             click("Playful")
             wait('name="Discard and switch"')
             capture("switch-dialog")
             click("Keep editing")
-            wait('name="Unsaved changes"')
+            wait('role=text name="Unsaved changes"', absent="role=dialog")
             click("Quiet")
             click("Discard and switch")
             wait('name="Undo switch"')
@@ -185,7 +186,9 @@ def main() -> None:
             wait('name="Focus"')
             click("Delete")
             click("Delete profile")
-            wait('name="Saved profiles updated.')
+            # A rename and a deletion have the same status. A stale rename
+            # frame still contains the row, even behind the confirmation.
+            wait(r'role=text name="Saved profiles updated\.', absent='role=button name="Focus"')
             assert not tomllib.loads(config.read_text(encoding="utf-8")).get("profiles", {}).get("saved")
             for page in ("General", "Appearance", "Behavior", "Sound & manners", "Platform & status"):
                 click(page)
@@ -198,7 +201,7 @@ def main() -> None:
             click("Body color")
             automate("widget-action", "main-canvas", widget("Body color", "textbox"), "set_text", "#92c8ee")
             click("Apply to draft")
-            wait('name="Preview updated.')
+            wait(r'role=text name="Preview updated\.', absent="role=dialog")
             wait('role=button name="Body color" .*?enabled=true')
             reveal(widget("Expressive reactions", "switch"))
             assert config.read_bytes() == saved_file
@@ -207,11 +210,13 @@ def main() -> None:
             click("Discard and reload")
             wait('name="Ready.')
             click("Expressive reactions", "switch")
+            wait('role=text name="Unsaved changes"')
             click("Save & apply")
             wait(r'role=text name="Saved\.')
             assert tomllib.loads(config.read_text(encoding="utf-8"))["appearance"]["expressions"] is False
             assert config.read_text(encoding="utf-8").startswith("# Preserved")
             click("Reduced motion", "switch")
+            wait('role=text name="Unsaved changes"')
             with config.open("a", encoding="utf-8") as file:
                 file.write("\n# A concurrent editor changed this file\n")
             concurrent = config.read_bytes()
@@ -222,8 +227,9 @@ def main() -> None:
             capture("conflict")
             click("Reload saved settings")
             click("Keep editing")
-            wait('name="Unsaved changes"')
+            wait('role=text name="Unsaved changes"', absent="role=dialog")
             click("Reload saved settings")
+            wait('role=dialog name="Unsaved changes"')
             capture("discard-dialog")
             click("Discard and reload")
             wait('name="Ready.')
@@ -278,7 +284,7 @@ def main() -> None:
             wait('name="Reset settings"')
             capture("reset")
             click("Cancel")
-            wait('role=button name="Reset to Defaults…"')
+            wait('role=button name="Reset to Defaults…"', absent="role=dialog")
             assert config.read_bytes() == original
             click("Reset to Defaults…")
             click("Reset settings")
