@@ -12,6 +12,10 @@ The versioned Rust service renders a static PNG from the same rig and palette as
 
 Switching uses the active file revision and the normal guarded save and conditional reload. Pending changes require an explicit discard. A single inline undo uses the revision after the switch. Further edits clear it. Profile management edits the document under the same lock. The renderer, runtime singleton, settings service, update and install ownership remain unchanged.
 
+Mac navigation uses one searchable list with 32-point rows and 20-point AppKit symbol tiles. Bind switch state to the draft on every rebuild so that reloads, resets and profile changes replace retained pointer state. Keep the navigation and controls accessible through the SDK's AppKit provider.
+
+An explicit `goose reset` or `goose setup --reset` replaces even a malformed settings file with fresh defaults. General requires confirmation and an unchanged revision. All routes use the same lock and save an exact, non-overwriting backup before replacement. Clear profiles and unknown keys only for this operation. Reconcile login startup for the default document and reload only a matching runtime. Never touch media, OS permission decisions or installer ownership.
+
 ## Motion and scheduling
 
 Keep the projected anatomy, world-space foot contacts and interaction anchors. Weight transfers follow the lifted foot. A charge extends the neck and a call raises the bill and wings before settling. Reduce motion suppresses the secondary gestures. Start closer to the real exposed boundary while keeping the tallest initial pose hidden. Destination, seam and full exit checks are unchanged.

@@ -13,6 +13,7 @@ from pathlib import Path
 import re
 import shutil
 import subprocess
+import sys
 import tempfile
 import time
 try:
@@ -100,8 +101,30 @@ def main() -> None:
             assert match
             return match[1]
 
+        def reveal(identifier: str) -> None:
+            # The SDK exposes offscreen controls but refuses clipped clicks.
+            # Scroll the actual pane and wait for each new layout before acting.
+            bounds = r' bounds=\([^,]+,([\d.-]+) [\d.]+x([\d.]+)\)'
+            pane = r'widget @w1/main-canvas#(\d+) .*?' + bounds + r'.*? scroll=\[offset=([^,]+),'
+            for _ in range(16):
+                current = wait(pane)
+                view = re.search(pane, current)
+                row = re.search('#' + identifier + ' .*?' + bounds, current)
+                assert view and row, "missing settings pane or row"
+                top, height = map(float, view.group(2, 3))
+                y, h = map(float, row.group(1, 2))
+                if top <= y + h / 2 <= top + height:
+                    return
+                direction = "increment" if y > top else "decrement"
+                automate("widget-action", "main-canvas", view[1], direction)
+                wait(r'#' + view[1] + r' .*? scroll=\[offset=(?!' + re.escape(view[4]) + r',)[^,]+,')
+            raise AssertionError("could not bring settings row into view")
+
         def click(label: str, role: str = "button") -> None:
-            automate("widget-click", "main-canvas", widget(label, role))
+            identifier = widget(label, role)
+            if label in ("Custom colors", "Body color", "Expressive reactions", "First wander (seconds)"):
+                reveal(identifier)
+            automate("widget-click", "main-canvas", identifier)
 
         def capture(name: str, scale: str = "1") -> None:
             automate("screenshot", "main-canvas", scale)
@@ -114,6 +137,17 @@ def main() -> None:
             wait(f"publisher_pid={process.pid} ")
             wait('name="Goose preview"')
             capture("home")
+            if sys.platform == "darwin":
+                search = widget("Search settings", "textbox")
+                automate("widget-action", "main-canvas", search, "set_text", "reduced motion")
+                results = wait('name="Clear search"')
+                assert 'role=button name="Appearance"' in results
+                assert 'role=button name="Behavior"' not in results
+                capture("search")
+                click("Appearance")
+                wait('role=switch name="Reduced motion"')
+                click("Home")
+                wait('role=button name="Save profile"')
             click("Save profile")
             automate("widget-action", "main-canvas", widget("Profile name", "textbox"), "set_text", "At work")
             click("Save name")
@@ -136,7 +170,9 @@ def main() -> None:
             wait('name="Undo switch"')
             assert not tomllib.loads(config.read_text(encoding="utf-8"))["audio"]["enabled"]
             click("At work")
-            wait('name="Saved\\.')
+            # Both switches report Saved. Wait for this profile's actual state.
+            wait(r'role=switch name="Sound" .*?enabled=true .*?value=1 ')
+            wait(r'role=text name="Saved\.')
             assert tomllib.loads(config.read_text(encoding="utf-8"))["audio"]["enabled"]
             click("Rename")
             automate("widget-action", "main-canvas", widget("Profile name", "textbox"), "set_text", "Focus")
@@ -158,6 +194,8 @@ def main() -> None:
             automate("widget-action", "main-canvas", widget("Body color", "textbox"), "set_text", "#92c8ee")
             click("Apply to draft")
             wait('name="Preview updated.')
+            wait('role=button name="Body color" .*?enabled=true')
+            reveal(widget("Expressive reactions", "switch"))
             assert config.read_bytes() == saved_file
             capture("draft-palette")
             click("Reload saved settings")
@@ -202,15 +240,8 @@ def main() -> None:
             for label in ("Honk on the hour", "Travel across monitors", "Allow cursor nabs",
                           "Random cursor nabs", "Prevent all cursor nabs", "Prevent window rides",
                           "Ride supported windows", "Bring notes and memes"):
-                if label == "Bring notes and memes":
-                    # macOS ARM runners expose a shorter viewport. Native actions
-                    # still reject fully clipped controls, so scroll the real pane.
-                    scroll_pattern = r'widget @w1/main-canvas#(\d+) .*? scroll=\[offset=([^,]+),'
-                    scroll = re.search(scroll_pattern, wait(scroll_pattern))
-                    assert scroll, "missing settings scroll area"
-                    automate("widget-action", "main-canvas", scroll[1], "increment")
-                    wait(r'#' + scroll[1] + r' .*? scroll=\[offset=(?!' + re.escape(scroll[2]) + r',)[^,]+,')
                 identifier = widget(label, "switch")
+                reveal(identifier)
                 value_pattern = r'#' + identifier + r' role=switch .*? value=([01]) '
                 before = re.search(value_pattern, wait(value_pattern))
                 assert before, f"missing switch value: {label}"
@@ -231,6 +262,27 @@ def main() -> None:
                 ("mischief", "collect_windows", False),
             ):
                 assert saved[section][key] is expected, f"saved toggle mismatch: {section}.{key}"
+            click("Home")
+            click("Save profile")
+            automate("widget-action", "main-canvas", widget("Profile name", "textbox"), "set_text", "Reset fixture")
+            click("Save name")
+            wait('name="Reset fixture"')
+            original = config.read_bytes()
+            click("General")
+            click("Reset to Defaults…")
+            wait('name="Reset settings"')
+            capture("reset")
+            click("Cancel")
+            wait('role=button name="Reset to Defaults…"')
+            assert config.read_bytes() == original
+            click("Reset to Defaults…")
+            click("Reset settings")
+            wait('name="Defaults restored.')
+            fresh = tomllib.loads(config.read_text(encoding="utf-8"))
+            assert "profiles" not in fresh and fresh["appearance"]["expressions"]
+            assert not fresh["lifecycle"]["autostart_on_login"]
+            assert [p.read_bytes() for p in config.parent.glob("config.toml.backup-*")] == [original]
+            capture("defaults")
             if args.lifecycle:
                 assert "honk300: not running" in control("status").stdout, "fixture found an existing runtime"
                 click("General")
@@ -254,7 +306,7 @@ def main() -> None:
                 "ok": True, "binary": str(binary), "network": args.network,
                 "lifecycle": args.lifecycle,
                 "lifecycle_cycles": lifecycle_cycles,
-                "checks": ["six-pages", "profile-switch", "profile-management", "undo", "dirty-switch", "draft-palette", "goose-preview", "save-readback", "comment-preservation", "revision-conflict",
+                "checks": ["six-pages", "profile-switch", "profile-management", "undo", "dirty-switch", "draft-palette", "cancel-reset", "reset-backup", "goose-preview", "save-readback", "comment-preservation", "revision-conflict",
                            "keep-draft", "discard-reload", "numeric-validation", "keyboard-input",
                            "modal-layout", "scale-two", "largest-dirty-page", "no-dispatch-errors"],
                 "pixels": "Native SDK retained-scene renderer"

@@ -6,9 +6,11 @@ has implementation details; [the README](README.md) describes current features a
 ## Desktop companion
 
 ### Added
+- Start fresh from General or the command line. Goose saves a backup first and keeps your personal notes and pictures.
 - Home puts the everyday controls together. Pick a mood, save your own profiles or preview a new coat before applying it. Mac users get a sidebar, familiar shortcuts and their chosen accent color.
 
 ### Improved
+- Search Mac settings by name and find each page by its own colorful icon. Related controls now sit together.
 - Open Goose to bring it onto your desktop. Close the controls to keep it there or choose Quit to watch it walk away.
 - The goose appears sooner, shifts its weight as it walks and puts more of its body into each honk and dash. You can still turn down the extra movement.
 - Goose does less repeated work between frames so your computer can rest more often.
@@ -16,6 +18,13 @@ has implementation details; [the README](README.md) describes current features a
 ### Behind the scenes
 - New checks help catch stutters, memory growth and awkward entrances before updates go out.
 - Better project tracking and more checks for desktop shortcuts and accessible settings help prevent lost edits and broken controls.
+
+### Fixed
+- Switches now follow the settings you saved when you change profiles or undo a switch.
+- Goose can receive commands more reliably on Mac, even when your computer is busy.
+
+### Security
+- Updated how Goose reads structured data to address known safety issues.
 
 ## Getting started
 

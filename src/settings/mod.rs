@@ -30,6 +30,9 @@ struct Request {
 #[serde(tag = "op", rename_all = "snake_case", deny_unknown_fields)]
 enum Operation {
     Read {},
+    Reset {
+        revision: ConfigRevision,
+    },
     Preview {
         revision: ConfigRevision,
         patch: BTreeMap<String, Value>,
@@ -133,6 +136,7 @@ fn friendly_error(error: &(dyn std::error::Error + 'static)) -> String {
 
 fn execute(operation: Operation, path: &Path) -> Result<Value, Error> {
     match operation {
+        Operation::Reset { revision } => reset(path, Some(&revision)),
         Operation::Read {} => read_settings(
             path,
             &crate::install::prepare_config_autostart,
@@ -371,6 +375,45 @@ fn save_config(
             .err()
             .map(|error| error.to_string());
     }
+    saved_response(path, config, revision, warning, restart)
+}
+
+pub(crate) fn reset(path: &Path, expected: Option<&ConfigRevision>) -> Result<Value, Error> {
+    let defaults = Config::default();
+    let restart = ConfigSnapshot::load(path)
+        .map(|before| restart_fields(&before.config, &defaults))
+        .unwrap_or_default();
+    let (backup, revision) = honk_config::reset_to_defaults_checked(path, expected)?;
+    // A custom config can be a test fixture or a different user's exported
+    // file. Only the canonical per-user document owns a login preference.
+    let warning = if honk_config::default_config_path().as_deref() == Some(path) {
+        revision
+            .with_guard(path, || crate::install::reconcile_config_autostart(false))
+            .err()
+            .map(|e| format!("Could not confirm login startup is off. {e}"))
+    } else {
+        None
+    };
+    let mut data = saved_response(path, defaults, revision, warning, restart)?;
+    data["profiles"] = json!([]);
+    data["backup"] = json!(backup.as_ref().map(|p| p.to_string_lossy()));
+    let backup_message = if backup.is_some() {
+        " The previous file was backed up."
+    } else {
+        ""
+    };
+    let state = data["message"].as_str().unwrap_or_default();
+    data["message"] = json!(format!("Defaults restored.{backup_message} {state}"));
+    Ok(data)
+}
+
+fn saved_response(
+    path: &Path,
+    config: Config,
+    revision: ConfigRevision,
+    warning: Option<String>,
+    restart: Vec<&'static str>,
+) -> Result<Value, Error> {
     let identity = revision.reload_token(path)?;
     let (apply_state, message) = match send_command(ControlCommand::ReloadIf(identity)) {
         Ok(ControlResponse::Ok) => ("applied", "Saved and applied to the running goose.".into()),
@@ -453,6 +496,50 @@ fn runtime_status_json(result: io::Result<ControlResponse>) -> Value {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn reset_rejects_stale_edits_then_restores_a_clean_document_and_backup() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("goose.toml");
+        let stale = ConfigRevision::read(&path).unwrap();
+        let mut customized = Config::default();
+        customized.lifecycle.autostart_on_login = true;
+        customized.audio.enabled = false;
+        customized.behavior.use_custom_colors = true;
+        customized.schedule.seasonal = true;
+        customized.save_atomic(&path).unwrap();
+        let revision = ConfigRevision::read(&path).unwrap();
+        let updated = revision
+            .change_profile(
+                &path,
+                honk_config::ProfileChange::Add(Box::new(honk_config::NamedProfile::capture(
+                    "Swamp".into(),
+                    &customized,
+                ))),
+            )
+            .unwrap();
+        let bytes = std::fs::read(&path).unwrap();
+        for prior in [stale, revision] {
+            let err = execute(Operation::Reset { revision: prior }, &path).unwrap_err();
+            assert!(matches!(
+                err.downcast_ref::<ConfigError>(),
+                Some(ConfigError::Conflict)
+            ));
+            assert_eq!(std::fs::read(&path).unwrap(), bytes);
+        }
+        let data = execute(Operation::Reset { revision: updated }, &path).unwrap();
+        assert_eq!(data["profiles"], json!([]));
+        assert_eq!(
+            std::fs::read(data["backup"].as_str().unwrap()).unwrap(),
+            bytes
+        );
+        assert_eq!(Config::load_existing(&path).unwrap(), Config::default());
+        assert!(!std::fs::read_to_string(&path).unwrap().contains("profiles"));
+        assert_eq!(
+            data["revision"],
+            json!(ConfigRevision::read(&path).unwrap())
+        );
+    }
 
     #[test]
     fn preview_uses_the_draft_palette_without_changing_the_file() {

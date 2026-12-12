@@ -33,7 +33,8 @@
   - [x] Verify planted contacts, bounds, interactions and goldens
 - [ ] **Simplify desktop controls, profiles and preview** (owner codex) #g20
   - [x] Add Home, profile switching and rendered draft previews
-  - [ ] Start on app open and preserve graceful quit
+  - [x] Start on app open and preserve graceful quit
+  - [x] Verify searchable Mac sidebar and backed-up CLI and General reset
   - [ ] Verify accessible native controls across platforms
 - [ ] **Publish v1.3.7 Windows update lease-path fix-forward** - keep immutable v1.3.6, repair the generated PowerShell archive-path handoff, and complete official installed acceptance (needs #r136) (owner codex) #r137
   - [x] Preserve the safe v1.3.6 failure and unchanged v1.3.5 install evidence.

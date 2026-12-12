@@ -8,7 +8,7 @@ The detailed pre-refinement instruction text and release chronology are preserve
 `docs/history/CLAUDE-before-refinement.md`. They are historical evidence; current decisions
 are in `AGENTS.md` and the accepted numbered records under `docs/adr/`.
 
-See ADR 0061 for the unreleased Home, app launch, motion and macOS scheduling changes. The release needs operator review before tagging.
+See ADR 0061 for the unreleased Home, app launch, motion and macOS scheduling changes. Use the same backed-up reset for `goose reset`, `setup --reset` and General. The release needs operator review before tagging.
 
 ## Task management system
 

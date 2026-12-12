@@ -37,7 +37,7 @@ def main():
         # GLib 2.72 get_executable() stops at the first space even inside a quoted path.
         # Parse the decoded Exec field with the same argument parser used by GIO to launch it.
         parsed, argv = GLib.shell_parse_argv(entry.get_commandline())
-        assert parsed and len(argv) == 2 and argv[1] == "settings", argv
+        assert parsed and len(argv) == 1, argv
         assert Path(argv[0]).resolve(strict=True) == args.expected_binary.resolve(strict=True), argv
     assert launcher.get_icon().equal(identity.get_icon())
 

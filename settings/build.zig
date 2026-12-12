@@ -15,6 +15,14 @@ pub fn build(b: *std.Build) void {
     const app = native_sdk.addAppArtifacts(b, b.dependency("native_sdk", .{}), .{ .name = "honk300-settings" });
     const target = app.exe.root_module.resolved_target.?.result;
     const os = target.os.tag;
+    if (os == .macos) {
+        const flags: []const []const u8 = if (b.sysroot) |root|
+            &.{ "-fobjc-arc", "-fblocks", "-isysroot", root, b.fmt("-I{s}/usr/include", .{root}) }
+        else
+            &.{ "-fobjc-arc", "-fblocks" };
+        app.exe.root_module.addCSourceFile(.{ .file = b.path("src/sidebar.m"), .flags = flags });
+        return;
+    }
     if (os != .windows and os != .linux) return;
     const arch = @tagName(target.cpu.arch);
     const triple = b.fmt("{s}-{s}", .{ arch, if (os == .windows) "pc-windows-msvc" else if (target.abi.isMusl()) "unknown-linux-musl" else "unknown-linux-gnu" });

@@ -8,6 +8,7 @@ features and installation, and [readiness records](docs/readiness/) for release 
 ## [Unreleased]
 
 ### Added
+- Add `goose reset` and a confirmed General action sharing locked, backed-up default restoration, profile removal, conditional reload and receipt-owned login reconciliation.
 - Add Home, quick controls, three presets, revision-checked named profiles, one-switch undo and a production-rendered draft preview. Mac settings use a sidebar, system accent, AppKit menu actions and trailing switches.
 - Add isolated Mac resource sampling and bounded presentation timings, plus an engine-driven entrance and exit export.
 
@@ -17,8 +18,15 @@ features and installation, and [readiness records](docs/readiness/) for release 
 - Pace AppKit around presentation deadlines while retaining the fixed simulation, avoid redundant bitmap clears and observer work, and wake Unix listeners on demand.
 - Refresh the task board with its guarded detail transactions and extend native settings, accessibility and cross-platform launcher tests.
 
-### Improved
+- Align Mac navigation with System Settings using search, fixed icon columns, AppKit symbols, grouped rows and clear selected states.
 - Rewrite the README around the website’s platform-specific install recommendations, first-run controls and updates. Link the detailed engineering and qualification records.
+
+### Fixed
+- Keep the draft authoritative for SDK switches. Scroll clipped native controls into view in fixtures and verify app launch and close independently of held installer leases.
+- Restore blocking reads with bounded deadlines on accepted Unix connections. Validate delayed writes and the new single-argument Linux launcher.
+
+### Security
+- Update both serde_json locks to 1.0.157 for RUSTSEC-2026-0649, RUSTSEC-2026-0650 and RUSTSEC-2026-0659.
 
 ## [1.11.5]
 

@@ -1048,29 +1048,51 @@ pub fn resolve_path(path: Option<PathBuf>) -> Result<PathBuf, ConfigError> {
 /// Explicitly replace a config with schema-current defaults. Existing bytes are copied to a
 /// timestamped sibling first, including malformed and future-version configs.
 pub fn reset_to_defaults(path: &Path) -> Result<Option<PathBuf>, ConfigError> {
-    let existed = match fs::symlink_metadata(path) {
-        Ok(_) => true,
-        Err(err) if err.kind() == io::ErrorKind::NotFound => false,
-        Err(err) => return Err(ConfigError::Io(err)),
-    };
-    let target = save_target(path)?;
-    let backup = if existed {
-        let backup = next_backup_path(path)?;
-        fs::copy(path, &backup)?;
-        Some(backup)
-    } else {
-        None
-    };
+    reset_to_defaults_checked(path, None).map(|(backup, _)| backup)
+}
 
+/// The graphical reset must refer to the document the user actually reviewed.
+/// An explicit CLI reset can also recover an unreadable or future-format document.
+pub fn reset_to_defaults_checked(
+    path: &Path,
+    expected: Option<&ConfigRevision>,
+) -> Result<(Option<PathBuf>, ConfigRevision), ConfigError> {
+    let target = save_target(path)?;
+    let _lock = editing::lock_document(&target)?;
+    if let Some(expected) = expected {
+        if ConfigRevision::read(&target)? != *expected {
+            return Err(ConfigError::Conflict);
+        }
+    }
     let config = Config::default();
     config.validate()?;
     let mut doc = DocumentMut::new();
     config.write_to_document(&mut doc);
-    if let Some(parent) = target.parent() {
-        fs::create_dir_all(parent)?;
+    let backup = match fs::File::open(&target) {
+        Ok(mut source) => {
+            let name = next_backup_path(path)?;
+            let mut temp = NamedTempFile::new_in(name.parent().unwrap_or_else(|| Path::new(".")))?;
+            io::copy(&mut source, &mut temp)?;
+            temp.as_file().sync_all()?;
+            if let Some(expected) = expected {
+                if ConfigRevision::read(temp.path())? != *expected {
+                    return Err(ConfigError::Conflict);
+                }
+            }
+            temp.persist_noclobber(&name)
+                .map_err(|e| ConfigError::Io(e.error))?;
+            Some(name)
+        }
+        Err(err) if err.kind() == io::ErrorKind::NotFound => None,
+        Err(err) => return Err(err.into()),
+    };
+    if let Some(expected) = expected {
+        if ConfigRevision::read(&target)? != *expected {
+            return Err(ConfigError::Conflict);
+        }
     }
     persist_document(&target, &doc)?;
-    Ok(backup)
+    Ok((backup, editing::revision(Some(&doc.to_string()))))
 }
 
 fn next_backup_path(path: &Path) -> Result<PathBuf, ConfigError> {

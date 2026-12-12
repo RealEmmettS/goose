@@ -1,32 +1,45 @@
 <stack>
   <row>
   <if test="{isMac}">
-    <panel width="204" padding="14"><column gap="10">
-      <text size="heading"><span weight="bold">Goose</span></text>
-      <separator/>
-      <button width="176" icon="panel-left" variant="{homeTabVariant}" selected="{page == 'home'}" on-press="home">Home</button>
-      <button width="176" icon="settings" variant="{generalTabVariant}" selected="{page == 'general'}" on-press="general">General</button>
-      <button width="176" icon="eye" variant="{appearanceTabVariant}" selected="{page == 'appearance'}" on-press="appearance">Appearance</button>
-      <button width="176" icon="shuffle" variant="{behaviorTabVariant}" selected="{page == 'behavior'}" on-press="behavior">Behavior</button>
-      <button width="176" icon="volume" variant="{soundTabVariant}" selected="{page == 'sound'}" on-press="sound">Sound & manners</button>
-      <button width="176" icon="info" variant="{platformTabVariant}" selected="{page == 'platform'}" on-press="platform">Platform & status</button>
+    <panel width="232" padding="10" background="surface_subtle"><column gap="12">
+      <row cross="center" gap="4">
+        <search-field label="Search settings" grow="1" height="28" placeholder="Search" text="{searchText}" on-input="find"/>
+        <if test="{searching}"><button variant="ghost" icon="x" label="Clear search" on-press="clear_find"/></if>
+      </row>
+      <row height="48" gap="4" cross="center">
+        <if test="{preview_id != 0}"><image image="{preview_id}" width="58" height="50" label="Goose"/></if>
+        <column gap="2">
+          <text size="lg"><span weight="bold">Goose</span></text>
+          <text foreground="text_muted">{stateText}</text>
+        </column>
+      </row>
+      <column gap="0">
+        <for each="sections" key="title" as="item">
+          <list-item role="button" label="{item.title}" height="32" padding="6" gap="7" cross="center" selected="{item.selected}" on-press="section:{item.id}">
+            <if test="{sidebar_icons}"><image image="{item.image}" width="20" height="20" label="{item.title}"/></if>
+            <if test="{item.selected}"><text grow="1"><span weight="bold">{item.title}</span></text></if>
+            <else><text grow="1">{item.title}</text></else>
+          </list-item>
+        </for>
+        <if test="{noSections}"><text foreground="text_muted">No matching settings</text></if>
+      </column>
       <spacer grow="1"/>
       <separator/>
       <row gap="12" cross="center">
-        <text grow="1">v{versionText}</text>
+        <text foreground="text_muted" grow="1">v{versionText}</text>
         <button variant="ghost" disabled="{busy}" on-press="quit">Quit Goose</button>
       </row>
     </column></panel>
   </if>
   <column gap="14" padding="22" grow="1">
     <row gap="12" cross="center">
-      <if test="{isMac}"><text size="lg"><span weight="bold">{heading}</span></text></if>
+      <if test="{isMac}"><text size="heading"><span weight="bold">{heading}</span></text></if>
       <else>
         <text size="heading"><span weight="bold">Goose</span></text>
         <text>v{versionText}</text>
       </else>
       <spacer grow="1"/>
-      <text>{stateText}</text>
+      <if test="{not isMac}"><text>{stateText}</text></if>
       <if test="{known}">
         <if test="{running}"><button variant="primary" disabled="{busy}" on-press="stop">Stop goose</button></if>
         <else><button variant="primary" disabled="{not canEdit}" on-press="start">Start goose</button></else>
@@ -53,7 +66,7 @@
             <image image="{preview_id}" width="160" height="140" label="Goose preview"/>
             <column grow="1" gap="8">
               <text size="lg"><span weight="bold">{previewTitle}</span></text>
-              <text wrap="true">{previewDetail}</text>
+              <text wrap="true" foreground="text_muted">{previewDetail}</text>
               <if test="{isHome}"><row><button variant="secondary" on-press="appearance">Customize appearance</button></row></if>
             </column>
           </row></panel>
@@ -61,19 +74,23 @@
         <if test="{isHome}">
           <panel padding="14"><row gap="26" cross="center">
             <for each="quick" key="key" as="f">
-              <switch checked="{f.checked}" disabled="{not canEdit}" on-toggle="toggle:{f.index}">{f.label}</switch>
+              <if test="{isMac}"><row grow="1" cross="center" gap="8">
+                <text grow="1">{f.label}</text>
+                <switch label="{f.label}" checked="{f.checked}" disabled="{not canEdit}" on-toggle="toggle:{f.index}"/>
+              </row></if>
+              <else><switch checked="{f.checked}" disabled="{not canEdit}" on-toggle="toggle:{f.index}">{f.label}</switch></else>
             </for>
           </row></panel>
           <panel padding="14"><column gap="10">
           <row cross="center" gap="12">
             <text size="lg"><span weight="bold">Presets</span></text>
-            <text grow="1">Apply immediately</text>
+            <text grow="1" foreground="text_muted">Apply immediately</text>
             <if test="{canUndo}"><button variant="secondary" on-press="undo">Undo switch</button></if>
           </row>
           <row gap="16">
-            <column grow="1" gap="6"><button disabled="{not canEdit}" on-press="quiet">Quiet</button><text>Calm and silent</text></column>
-            <column grow="1" gap="6"><button disabled="{not canEdit}" on-press="everyday">Everyday</button><text>Gentle reactions</text></column>
-            <column grow="1" gap="6"><button disabled="{not canEdit}" on-press="playful">Playful</button><text>Bolder moods</text></column>
+            <column grow="1" gap="6"><button disabled="{not canEdit}" on-press="quiet">Quiet</button><text foreground="text_muted">Calm and silent</text></column>
+            <column grow="1" gap="6"><button disabled="{not canEdit}" on-press="everyday">Everyday</button><text foreground="text_muted">Gentle reactions</text></column>
+            <column grow="1" gap="6"><button disabled="{not canEdit}" on-press="playful">Playful</button><text foreground="text_muted">Bolder moods</text></column>
           </row>
           </column></panel>
           <row cross="center">
@@ -141,8 +158,11 @@
           <text wrap="true">Updates open a separate window that keeps the result visible.</text>
           <separator/>
         </if>
-        <for each="visible" key="key" as="f">
-          <panel padding="12"><column gap="4">
+        <if test="{hasRows}">
+        <panel padding="14"><column gap="12">
+          <for each="visible" key="key" as="f">
+          <column gap="4">
+            <if test="{f.divider}"><separator/><spacer height="4"/></if>
             <row gap="12" cross="center">
               <if test="{f.isToggle}">
                 <if test="{isMac}">
@@ -157,15 +177,18 @@
               </else>
               <if test="{f.changed}"><badge>Changed</badge></if>
             </row>
-            <if test="{f.hasHelp}"><text wrap="true">{f.help}</text></if>
-          </column></panel>
-        </for>
+            <if test="{f.hasHelp}"><text foreground="text_muted" wrap="true">{f.help}</text></if>
+          </column>
+          </for>
+        </column></panel>
+        </if>
       </column>
     </scroll>
     <separator/>
     <text wrap="true">{status}</text>
     <row gap="12">
       <button variant="secondary" disabled="{busy}" on-press="reload">Reload saved settings</button>
+      <if test="{isGeneral}"><button variant="ghost" disabled="{not canEdit}" on-press="reset">Reset to Defaults…</button></if>
       <spacer grow="1"/>
       <button variant="primary" disabled="{not canSave}" on-press="save">Save & apply</button>
     </row>
@@ -200,9 +223,19 @@
   </if>
   <if test="{discard_prompt}">
     <column main="center" cross="center">
-    <dialog on-dismiss="keep_draft" label="Unsaved changes" width="460" height="170">
+    <if test="{resetting}">
+      <dialog on-dismiss="keep_draft" label="Restore defaults" width="464" height="240">
+        <column gap="16" padding="24">
+          <text size="lg"><span weight="bold">Reset all Goose settings?</span></text>
+          <text wrap="true">This removes saved profiles, custom colors, and unsaved changes. Start at login returns to off.</text>
+          <text wrap="true">Goose keeps a backup beside your settings file. Your notes and images stay where they are.</text>
+          <row gap="12"><spacer grow="1"/><button on-press="keep_draft">Cancel</button><button variant="destructive" on-press="discard">Reset settings</button></row>
+        </column>
+      </dialog>
+    </if>
+    <else><dialog on-dismiss="keep_draft" label="Unsaved changes" width="460" height="170">
       <column gap="16" padding="24"><text wrap="true">Continuing will discard your unsaved changes.</text><row gap="8"><button on-press="keep_draft">Keep editing</button><button variant="destructive" on-press="discard">{discardLabel}</button></row></column>
-    </dialog>
+    </dialog></else>
     </column>
   </if>
   <if test="{kde_prompt}">

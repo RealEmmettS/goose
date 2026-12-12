@@ -41,7 +41,7 @@ Open **Goose** to see it walk in and bring up **Home**. Close settings to leave 
 
 Choose **Quiet**, **Everyday**, or **Playful** to switch immediately. **Save profile** remembers your current saved preferences. If you have edits open, you can keep editing or discard them before switching. **Undo switch** restores the previous preferences until your next edit. Startup, desktop access, safety, reduced motion and seasonal choices stay with your device.
 
-On Mac, use the sidebar to find **Appearance** and preview custom colors. Press **⌘S** to save, **⌘W** to close settings or **⌘Q** to quit Goose.
+On Mac, search the sidebar for a setting such as **Reduced motion** or choose **Appearance** to preview custom colors. Press **⌘S** to save, **⌘W** to close settings or **⌘Q** to quit Goose.
 
 On macOS, desktop pranks require Accessibility permission. The goose waits at the edge of the screen until permission is granted. On Linux, X11 and XWayland have the broadest support. Native Wayland is opt-in and offers fewer pranks. See the [Linux desktop guide](docs/wayland-integrations.md) or the [experimental Raspberry Pi guide](docs/raspberry-pi.md).
 
@@ -52,7 +52,10 @@ On macOS, desktop pranks require Accessibility permission. The goose waits at th
 | `goose start` | Start the goose directly |
 | `goose do honk` | Ask the goose to honk |
 | `goose stop` | Send the goose walking offscreen |
+| `goose reset` | Back up your settings, remove saved profiles and restore defaults |
 | `goose --help` | Show the full command list |
+
+To start fresh, choose **General → Reset to Defaults…** or run `goose reset`. The command acts immediately. It turns off managed login startup, clears all custom settings and profiles, and prints the location of the timestamped backup if a file existed. Your personal notes, images and macOS permissions stay in place. Use `goose reset --config PATH` for a different file. Restart Goose if prompted.
 
 ## Update or uninstall
 

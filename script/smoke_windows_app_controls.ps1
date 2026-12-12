@@ -89,6 +89,12 @@ $stale.channel=$stale.origin
 $stale.PSObject.Properties.Remove('settings_app')
 $config=Join-Path $evidence 'controls-config.toml'
 [IO.File]::WriteAllText($config,"goose_config_version = 2`n",[Text.UTF8Encoding]::new($false))
+function Test-GooseRunning {
+    $status = (& $binary status | Out-String)
+    if ($LASTEXITCODE -ne 0 -or $status -notmatch 'honk300: (not )?running') { throw "Unknown runtime state $status" }
+    return $status.Contains('honk300: running')
+}
+if (Test-GooseRunning) { throw 'The app-controls fixture requires an idle runner' }
 $results=@()
 try {
     [IO.File]::WriteAllText($cache,($stale | ConvertTo-Json -Depth 12),[Text.UTF8Encoding]::new($false))
@@ -131,10 +137,26 @@ try {
             # readiness. Keep the route within the existing overall deadline, including cold startup.
             $remaining=[Math]::Max(1,[int]($deadline-[DateTime]::UtcNow).TotalMilliseconds)
             if (-not $controller.WaitForExit($remaining) -or $controller.ExitCode -ne 0) { throw "$route controller failed or did not return" }
-            $results+=@{route=$route;title=$gui.MainWindowTitle;settings_sha256=$receipt.settings_app.sha256;native_controls=$true;window_icon=$true;stale_receipt_ignored=$true}
+            $startsGoose = $route -ne 'settings-command'
+            if ($startsGoose) {
+                $stopButton=[Windows.Automation.PropertyCondition]::new([Windows.Automation.AutomationElement]::NameProperty,'Stop goose')
+                do {
+                    $running=$window.FindFirst([Windows.Automation.TreeScope]::Descendants,$stopButton)
+                    if ($running) { break }
+                    Start-Sleep -Milliseconds 100
+                } while([DateTime]::UtcNow -lt $deadline)
+                if (-not $running) { throw "$route did not confirm a running goose" }
+            }
+            if (-not $gui.CloseMainWindow() -or -not $gui.WaitForExit(5000)) { throw "$route settings did not close" }
+            if ((Test-GooseRunning) -ne $startsGoose) { throw "$route left the wrong runtime state after close" }
+            $results+=@{running_after_close=$startsGoose;route=$route;title=$gui.MainWindowTitle;settings_sha256=$receipt.settings_app.sha256;native_controls=$true;window_icon=$true;stale_receipt_ignored=$true}
         } finally {
             if($gui -and -not $gui.HasExited) { [void]$gui.CloseMainWindow(); if(-not $gui.WaitForExit(5000)) { $gui.Kill(); $gui.WaitForExit() } }
             if($controller) { if(-not $controller.HasExited) { $controller.Kill(); $controller.WaitForExit() }; $controller.Dispose() }
+            if (Test-GooseRunning) {
+                & $binary stop | Out-Null
+                if ($LASTEXITCODE -ne 0 -or (Test-GooseRunning)) { throw "$route failed to walk out" }
+            }
         }
     }
     @{ok=$true;origin=$receipt.origin;shortcut=$shortcut;checks=$results} | ConvertTo-Json -Depth 8 | Set-Content -LiteralPath (Join-Path $evidence 'result.json') -Encoding utf8

@@ -64,6 +64,8 @@ the readiness records.
   Explicit `goose settings` and tray Configure open controls only. Closing the window leaves the runtime
   alone. Quit walks the goose out. `goose config` retains the terminal interface. Explicit start and
   login startup retain the existing runtime route. ADR 0061 extends ADR 0052 for the unreleased build.
+  Explicit `goose reset`, `setup --reset` and the confirmed General reset back up and replace
+  the whole settings document. Preserve personal media, OS grants and install ownership.
 - `docs/history/` preserves the pre-refinement instructions and their detailed release chronology.
   Historical commands and stage descriptions are evidence, not overriding current instructions.
 - Sibling `qube-machine-report`, `qube-network-diagnostics`, and `qube-workbranch-view` repositories

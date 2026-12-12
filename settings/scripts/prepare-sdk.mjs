@@ -16,6 +16,14 @@ function patch(relative, originalHash, before, after) {
 patch('runtime/effects.zig', 'ffa0af958bded1489211f0c51f36327213f65837fc42437e9a1efa01d6a2da7b',
   '                .argv = ctx.argv(),',
   '                .argv = ctx.argv(),\n                .create_no_window = true, // Honk300: settings services never open a console.');
+// Goose switches always have a model binding. SDK 0.5.4 normally retains
+// its last pointer state across rebuilds, hiding a preset, undo or reload.
+patch('runtime/canvas_widget_runtime.zig', '588fc16990e9cfb29d46e80ed54894a102eb303e8c2e2cfe4b4a8faac0530dad',
+  `            .checkbox, .switch_control, .toggle => {
+                const selected = entry.state.selected or entry.value >= 0.5;`,
+  `            .switch_control => {}, // Controlled by the Goose draft.
+            .checkbox, .toggle => {
+                const selected = entry.state.selected or entry.value >= 0.5;`);
 // 0.5.4 registers custom TTFs but silently uses their base face for bold spans.
 // Resolve an explicitly registered bold companion through the same measurement
 // and painting seam. Unmodified SDK themes retain their original behavior.

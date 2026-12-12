@@ -315,6 +315,10 @@ function Assert-Active([string] $Root, [string] $Origin) {
     if ($receipt.app_launcher.path -ne $launcher -or $receipt.app_launcher.sha256 -ne $launcherHash) {
         throw "$Origin receipt did not bind the exact windowless app launcher"
     }
+    if ($null -eq $script:held) { Test-ActivatedControls $Root $Origin }
+}
+
+function Test-ActivatedControls([string] $Root, [string] $Origin) {
     & (Join-Path $PSScriptRoot 'smoke_windows_app_controls.ps1') -InstallRoot $Root -EvidenceDirectory (Join-Path $evidence "app-controls-$Origin")
 }
 
@@ -385,6 +389,12 @@ function Finish-ConflictingOwnerCleanup([string] $Root, [string] $Origin, [strin
         registration = $registrations[0]
         update_result = $result
     })
+    # The app now starts the goose. Verify the old slot through the entire
+    # transaction above, then release its singleton before exercising app starts.
+    if ($null -ne $script:held) {
+        Stop-HeldOldProcess
+        Test-ActivatedControls $Root $Origin
+    }
     Write-TakeoverProgress "$Label cleanup retry completed"
 }
 

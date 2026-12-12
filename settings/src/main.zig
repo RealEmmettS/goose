@@ -14,7 +14,7 @@ const geometry = native_sdk.geometry;
 
 const canvas_label = "main-canvas";
 const mac = @import("builtin").os.tag == .macos;
-const window_width: f32 = if (mac) 936 else 860;
+const window_width: f32 = if (mac) 960 else 860;
 const window_height: f32 = 700;
 
 const app_permissions = [_][]const u8{ native_sdk.security.permission_command, native_sdk.security.permission_view };
@@ -46,7 +46,7 @@ const fonts = [_]SettingsApp.FontRegistration{
 };
 const Buffer = canvas.TextBuffer;
 const Page = enum { home, general, appearance, behavior, sound, platform };
-const Action = enum { read, profile, undo, preview, quit, save, validate, status, start, stop, check_updates, update, kde_setup, kde_remove, sway_setup, sway_remove, hyprland_setup, hyprland_remove, gnome_setup, gnome_remove, pointer_request, pointer_cancel };
+const Action = enum { read, reset, profile, undo, preview, quit, save, validate, status, start, stop, check_updates, update, kde_setup, kde_remove, sway_setup, sway_remove, hyprland_setup, hyprland_remove, gnome_setup, gnome_remove, pointer_request, pointer_cancel };
 
 pub const Field = struct {
     index: usize = 0,
@@ -57,6 +57,7 @@ pub const Field = struct {
     original: Buffer(64) = .{},
     kind: enum { toggle, number, color, text } = .text,
     page: Page = .general,
+    divider: bool = false,
     nullable: bool = false,
     pub fn key(f: *const Field) []const u8 {
         return f.key_buffer.text();
@@ -93,7 +94,19 @@ pub const Profile = struct {
     }
 };
 
+const page_names = [_][]const u8{ "Home", "General", "Appearance", "Behavior", "Sound & manners", "Platform & status" };
+pub const Section = struct {
+    id: usize,
+    title: []const u8,
+    image: u64,
+    selected: bool,
+};
+
 pub const Msg = union(enum) {
+    find: canvas.TextInputEvent,
+    clear_find,
+    reset,
+    section: usize,
     home,
     quiet,
     everyday,
@@ -151,11 +164,13 @@ pub const Msg = union(enum) {
 
 pub const Model = struct {
     // Used by derived view methods or the stdio lifecycle, never bound directly.
-    pub const view_unbound = .{ "quit_pending", "auto_start", "known", "running", "requested", "accepted", "preview_bytes", "previous", "has_undo", "profile_rows", "profile_count", "profile_name", "profile_index", "profile_action", "discard_action", "fields", "field_count", "page", "service", "config_path", "revision", "version", "status_buffer", "runtime_buffer", "update_buffer", "integration_buffer", "sway_buffer", "hyprland_buffer", "gnome_buffer", "pointer_buffer", "pointer_request_available", "pointer_cancel_available", "loaded", "request_id", "editing", "edit_buffer", "update_available", "update_managed", "system_appearance" };
+    pub const view_unbound = .{ "query", "quit_pending", "auto_start", "known", "running", "requested", "accepted", "preview_bytes", "previous", "has_undo", "profile_rows", "profile_count", "profile_name", "profile_index", "profile_action", "discard_action", "fields", "field_count", "page", "service", "config_path", "revision", "version", "status_buffer", "runtime_buffer", "update_buffer", "integration_buffer", "sway_buffer", "hyprland_buffer", "gnome_buffer", "pointer_buffer", "pointer_request_available", "pointer_cancel_available", "loaded", "request_id", "editing", "edit_buffer", "update_available", "update_managed", "system_appearance" };
     system_appearance: native_sdk.Appearance = .{},
     fields: [64]Field = @splat(.{}),
     field_count: usize = 0,
     page: Page = .home,
+    query: Buffer(96) = .{},
+    sidebar_icons: bool = false,
     auto_start: bool = false,
     quit_pending: bool = false,
     known: bool = false,
@@ -273,6 +288,12 @@ pub const Model = struct {
     pub fn isMac(_: *const Model) bool {
         return mac;
     }
+    pub fn isGeneral(m: *const Model) bool {
+        return m.page == .general;
+    }
+    pub fn resetting(m: *const Model) bool {
+        return m.discard_action == .reset;
+    }
     pub fn isHome(m: *const Model) bool {
         return m.page == .home;
     }
@@ -309,6 +330,7 @@ pub const Model = struct {
     }
     pub fn discardLabel(m: *const Model) []const u8 {
         return switch (m.discard_action) {
+            .reset => "Reset settings",
             .profile => "Discard and switch",
             .quit => "Discard and quit",
             else => "Discard and reload",
@@ -319,7 +341,7 @@ pub const Model = struct {
         return "Appearance preview";
     }
     pub fn previewDetail(m: *const Model) []const u8 {
-        if (!m.isHome()) return "Turn on custom colors to preview your palette before saving.";
+        if (!m.isHome()) return "Try a color below. Save to use it on the desktop.";
         return if (m.running) "Close settings to leave Goose running. Quit to walk it home." else "Start Goose to see it walk in from the edge of your screen.";
     }
     pub fn canEdit(m: *const Model) bool {
@@ -338,14 +360,43 @@ pub const Model = struct {
         return !m.busy and m.update_available and m.update_managed;
     }
     pub fn heading(m: *const Model) []const u8 {
-        return switch (m.page) {
-            .home => "Home",
-            .general => "General",
-            .appearance => "Appearance",
-            .behavior => "Behavior",
-            .sound => "Sound & manners",
-            .platform => "Platform & status",
-        };
+        return page_names[@intFromEnum(m.page)];
+    }
+    pub fn searchText(m: *const Model) []const u8 {
+        return m.query.text();
+    }
+    pub fn searching(m: *const Model) bool {
+        return m.query.len != 0;
+    }
+    fn matches(m: *const Model, page: Page) bool {
+        const query = std.mem.trim(u8, m.searchText(), " ");
+        const contains = std.ascii.indexOfIgnoreCase;
+        if (query.len == 0 or contains(page_names[@intFromEnum(page)], query) != null) return true;
+        if (page == .general and contains("reset to defaults", query) != null) return true;
+        if (page == .home and contains("presets quiet everyday playful profiles", query) != null) return true;
+        if (page == .platform and contains("updates accessibility", query) != null) return true;
+        for (m.fields[0..m.field_count]) |*field| {
+            if (field.page == page and contains(field.label(), query) != null) {
+                if (@import("builtin").os.tag != .linux and std.mem.eql(u8, field.key(), "platform.wayland")) continue;
+                return true;
+            }
+        }
+        return false;
+    }
+    pub fn sections(m: *const Model, arena: std.mem.Allocator) []const Section {
+        const items = arena.alloc(Section, page_names.len) catch return &.{};
+        var count: usize = 0;
+        for (page_names, 0..) |title, i| {
+            const page: Page = @enumFromInt(i);
+            if (!m.matches(page)) continue;
+            items[count] = .{ .id = i, .image = i + 10, .title = title, .selected = m.page == page };
+            count += 1;
+        }
+        return items[0..count];
+    }
+    pub fn noSections(m: *const Model) bool {
+        for (0..page_names.len) |i| if (m.matches(@enumFromInt(i))) return false;
+        return true;
     }
     pub fn quick(m: *const Model, arena: std.mem.Allocator) []const Field {
         const rows = arena.alloc(Field, 3) catch return &.{};
@@ -358,16 +409,22 @@ pub const Model = struct {
         }
         return rows[0..count];
     }
+    pub fn hasRows(m: *const Model) bool {
+        for (m.fields[0..m.field_count]) |*f| if (m.rowVisible(f)) return true;
+        return false;
+    }
+    fn rowVisible(m: *const Model, f: *const Field) bool {
+        if (@import("builtin").os.tag != .linux and std.mem.eql(u8, f.key(), "platform.wayland")) return false;
+        return f.page == m.page;
+    }
     pub fn visible(m: *const Model, arena: std.mem.Allocator) []const Field {
         const rows = arena.alloc(Field, m.field_count) catch return &.{};
         var count: usize = 0;
         for (m.fields[0..m.field_count]) |f| {
-            // Also protect older service responses that list this Linux-only field.
-            if (@import("builtin").os.tag != .linux and std.mem.eql(u8, f.key(), "platform.wayland")) continue;
-            if (f.page == m.page) {
-                rows[count] = f;
-                count += 1;
-            }
+            if (!m.rowVisible(&f)) continue;
+            rows[count] = f;
+            rows[count].divider = count != 0;
+            count += 1;
         }
         return rows[0..count];
     }
@@ -422,13 +479,34 @@ fn showPreview(m: *Model, fx: *Effects) !void {
     m.preview_id = id;
 }
 
+extern fn goose_sidebar_icon(index: usize, bytes: [*]u8, capacity: usize) usize;
+fn loadSidebar(fx: *Effects) !void {
+    var bytes: [32768]u8 = undefined;
+    for (0..page_names.len) |i| {
+        const len = goose_sidebar_icon(i, &bytes, bytes.len);
+        if (len == 0) return error.MissingIcon;
+        _ = try fx.registerImageBytes(10 + i, bytes[0..len]);
+    }
+}
+
 fn boot(model: *Model, fx: *Effects) void {
+    if (mac and !@import("builtin").is_test) {
+        if (loadSidebar(fx)) |_| model.sidebar_icons = true else |_| {}
+    }
     submit(model, .read, fx);
 }
 
 pub fn update(model: *Model, msg: Msg, fx: *Effects) void {
     switch (msg) {
         .system_appearance => |appearance| model.system_appearance = appearance,
+        .find => |edit| model.query.apply(edit),
+        .clear_find => model.query.set(""),
+        .section => |index| {
+            if (index >= page_names.len) return;
+            model.page = @enumFromInt(index);
+            model.query.set("");
+            if (model.page == .home and !model.busy) submit(model, .status, fx);
+        },
         .home => {
             model.page = .home;
             submit(model, .status, fx);
@@ -453,7 +531,12 @@ pub fn update(model: *Model, msg: Msg, fx: *Effects) void {
         .undo => if (model.canUndo()) {
             submit(model, .undo, fx);
         },
+        .reset => if (model.canEdit()) {
+            model.discard_action = .reset;
+            model.discard_prompt = true;
+        },
         .quit => {
+            if (model.discard_prompt) return;
             if (model.busy) {
                 model.quit_pending = true;
                 return;
@@ -626,8 +709,10 @@ fn submit(model: *Model, action: Action, fx: *Effects) void {
 fn requestJson(model: *const Model, action: Action, allocator: std.mem.Allocator) ![]const u8 {
     var command = std.json.ObjectMap{};
     try command.put(allocator, "op", .{ .string = if (action == .undo) "save" else @tagName(action) });
-    if (action == .profile) {
+    if (action == .reset or action == .profile) {
         try command.put(allocator, "revision", .{ .string = model.revision.text() });
+    }
+    if (action == .profile) {
         try command.put(allocator, "action", .{ .string = @tagName(model.profile_action) });
         try command.put(allocator, "index", .{ .integer = @intCast(model.profile_index) });
         try command.put(allocator, "name", .{ .string = model.profile_name.text() });
@@ -875,7 +960,22 @@ pub fn designTokens(model: *const Model) canvas.DesignTokens {
             const dark = scheme == .dark;
             tokens.colors.background = if (dark) canvas.Color.rgb8(30, 30, 32) else canvas.Color.rgb8(245, 245, 247);
             tokens.colors.surface = if (dark) canvas.Color.rgb8(42, 42, 45) else canvas.Color.rgb8(255, 255, 255);
+            tokens.colors.surface_subtle = if (dark) canvas.Color.rgb8(38, 38, 43) else canvas.Color.rgb8(235, 235, 240);
             tokens.controls.panel.background = tokens.colors.surface;
+            tokens.controls.button_primary.disabled_background = tokens.colors.surface_subtle;
+            tokens.controls.button_primary.disabled_foreground = tokens.colors.text_muted;
+            tokens.controls.button_primary.active_foreground = canvas.Color.rgb8(255, 255, 255);
+            tokens.controls.panel.stroke_width = 0;
+            tokens.controls.list_item = .{
+                .active_background = if (dark) canvas.Color.rgb8(62, 62, 69) else canvas.Color.rgb8(211, 212, 220),
+                .hover_background = if (dark) canvas.Color.rgb8(49, 49, 54) else canvas.Color.rgb8(225, 225, 230),
+                .radius = 8,
+            };
+            tokens.controls.search_field = .{
+                .background = if (dark) canvas.Color.rgb8(71, 71, 77) else canvas.Color.rgb8(216, 216, 222),
+                .radius = 14,
+                .stroke_width = 0,
+            };
             tokens.controls.button_secondary.background = if (dark) canvas.Color.rgb8(67, 67, 72) else canvas.Color.rgb8(237, 237, 240);
             tokens.controls.switch_control.foreground = canvas.Color.rgb8(255, 255, 255);
             tokens.controls.switch_control.background = if (dark) canvas.Color.rgb8(91, 91, 96) else canvas.Color.rgb8(189, 189, 194);

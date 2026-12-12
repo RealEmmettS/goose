@@ -1106,7 +1106,10 @@ mod imp {
                     if shutdown.load(Ordering::SeqCst) {
                         break;
                     }
-                    if configure_stream_timeouts(&stream).is_err()
+                    // Darwin inherits O_NONBLOCK from the listener. A connection
+                    // can wake poll before the peer has written its command.
+                    if stream.set_nonblocking(false).is_err()
+                        || configure_stream_timeouts(&stream).is_err()
                         || validate_peer(&stream).is_err()
                     {
                         let _ = stream.write_all(
@@ -1297,12 +1300,25 @@ mod imp {
             // Wake a sleeping accept loop without looking up the current socket path.
             listener.set_nonblocking(true).unwrap();
             let (wake, cancel) = UnixStream::pair().unwrap();
-            let (tx, _) = std::sync::mpsc::channel();
+            let (tx, requests) = std::sync::mpsc::channel();
             let (done, stopped) = std::sync::mpsc::channel();
             let handle = thread::spawn(move || {
                 server_loop(listener, tx, Arc::new(AtomicBool::new(false)), cancel);
                 done.send(()).unwrap();
             });
+            // A process can be descheduled between connect and the first write.
+            let mut client = UnixStream::connect(&socket).unwrap();
+            configure_stream_timeouts(&client).unwrap();
+            thread::sleep(Duration::from_millis(50));
+            client
+                .write_all(ControlCommand::PresenceStatus.encode().as_bytes())
+                .unwrap();
+            let request = requests.recv_timeout(Duration::from_secs(2)).unwrap();
+            assert_eq!(request.command(), ControlCommand::PresenceStatus);
+            request.respond(ControlResponse::Ok);
+            let mut response = String::new();
+            client.read_to_string(&mut response).unwrap();
+            assert_eq!(response, ControlResponse::Ok.encode());
             wake.shutdown(std::net::Shutdown::Both).unwrap();
             stopped.recv_timeout(Duration::from_secs(2)).unwrap();
             handle.join().unwrap();

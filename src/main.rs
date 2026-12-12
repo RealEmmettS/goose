@@ -24,7 +24,7 @@ mod audio;
 use cli::{Cli, Command, StartOptions};
 #[cfg(any(windows, target_os = "macos", target_os = "linux"))]
 use honk_config::CliOverrides;
-use honk_config::{reset_to_defaults, Config, ConfigError, ConfigLoadState};
+use honk_config::{Config, ConfigError, ConfigLoadState};
 #[cfg(any(windows, target_os = "macos", target_os = "linux"))]
 use honk_control::CommandServer;
 use honk_control::{
@@ -161,7 +161,15 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             }
         }
         Some(Command::ControlSurfaceUpdate) => control_surface_update::run(),
-        Some(Command::Setup { config, reset }) => run_setup(config, reset),
+        Some(Command::Reset { config })
+        | Some(Command::Setup {
+            config,
+            reset: true,
+        }) => run_reset(config),
+        Some(Command::Setup {
+            config,
+            reset: false,
+        }) => run_setup(config),
         Some(Command::Start { options }) => run_start(options),
         #[cfg(windows)]
         Some(Command::WindowsAppRuntime { options }) => run_windows_runtime(options),
@@ -199,6 +207,7 @@ fn run_client_command(cli: Cli) -> Result<(), Box<dyn std::error::Error>> {
             | Command::Uninstall { .. }
             | Command::Update { .. }
             | Command::ControlSurfaceUpdate
+            | Command::Reset { .. }
             | Command::Setup { .. },
         )
         | None => unreachable!("non-client commands are handled separately"),
@@ -350,13 +359,32 @@ fn run_config(config: Option<std::path::PathBuf>) -> Result<(), Box<dyn std::err
 enum SetupResult {
     Created,
     AlreadyExists,
-    Reset { backup: Option<std::path::PathBuf> },
 }
 
-fn run_setup_at(path: &std::path::Path, reset: bool) -> Result<SetupResult, ConfigError> {
-    if reset {
-        return reset_to_defaults(path).map(|backup| SetupResult::Reset { backup });
+fn run_reset(config: Option<std::path::PathBuf>) -> Result<(), Box<dyn std::error::Error>> {
+    let path = honk_config::resolve_path(config)?;
+    let result = settings::reset(&path, None)?;
+    println!(
+        "Goose settings at {}. {}",
+        path.display(),
+        result["message"].as_str().unwrap_or_default()
+    );
+    if let Some(backup) = result["backup"].as_str() {
+        println!("Backup saved to {backup}");
     }
+    if result["restart_required"]
+        .as_array()
+        .is_some_and(|fields| !fields.is_empty())
+    {
+        println!("Restart Goose for all changes to take effect.");
+    }
+    if let Some(warning) = result["warning"].as_str() {
+        return Err(warning.to_owned().into());
+    }
+    Ok(())
+}
+
+fn run_setup_at(path: &std::path::Path) -> Result<SetupResult, ConfigError> {
     match Config::load(Some(path.to_path_buf()))? {
         ConfigLoadState::Missing { .. } => {
             Config::default().save_atomic(path)?;
@@ -368,27 +396,14 @@ fn run_setup_at(path: &std::path::Path, reset: bool) -> Result<SetupResult, Conf
     }
 }
 
-fn run_setup(
-    config: Option<std::path::PathBuf>,
-    reset: bool,
-) -> Result<(), Box<dyn std::error::Error>> {
+fn run_setup(config: Option<std::path::PathBuf>) -> Result<(), Box<dyn std::error::Error>> {
     let path = honk_config::resolve_path(config)?;
-    match run_setup_at(&path, reset)? {
+    match run_setup_at(&path)? {
         SetupResult::Created => println!("honk300: config created at {}.", path.display()),
         SetupResult::AlreadyExists => println!(
             "honk300: config already exists at {}; left unchanged (use --reset to replace it).",
             path.display()
         ),
-        SetupResult::Reset {
-            backup: Some(backup),
-        } => println!(
-            "honk300: config reset at {}; backup saved to {}.",
-            path.display(),
-            backup.display()
-        ),
-        SetupResult::Reset { backup: None } => {
-            println!("honk300: config created at {}.", path.display())
-        }
     }
     Ok(())
 }
@@ -641,7 +656,7 @@ mod tests {
     fn setup_creates_a_valid_v2_config_only_when_missing() {
         let dir = tempfile::tempdir().unwrap();
         let path = dir.path().join("config.toml");
-        assert_eq!(run_setup_at(&path, false).unwrap(), SetupResult::Created);
+        assert_eq!(run_setup_at(&path).unwrap(), SetupResult::Created);
         assert_eq!(Config::load_existing(&path).unwrap(), Config::default());
 
         fs::write(
@@ -650,10 +665,7 @@ mod tests {
         )
         .unwrap();
         let original = fs::read(&path).unwrap();
-        assert_eq!(
-            run_setup_at(&path, false).unwrap(),
-            SetupResult::AlreadyExists
-        );
+        assert_eq!(run_setup_at(&path).unwrap(), SetupResult::AlreadyExists);
         assert_eq!(fs::read(&path).unwrap(), original);
     }
 
@@ -663,7 +675,7 @@ mod tests {
         let path = dir.path().join("config.toml");
         let original = b"[broken\nvalue = true\n";
         fs::write(&path, original).unwrap();
-        assert!(run_setup_at(&path, false).is_err());
+        assert!(run_setup_at(&path).is_err());
         assert_eq!(fs::read(&path).unwrap(), original);
     }
 
@@ -673,12 +685,10 @@ mod tests {
         let path = dir.path().join("config.toml");
         let original = b"goose_config_version = 99\nfuture = true\n";
         fs::write(&path, original).unwrap();
-        let SetupResult::Reset {
-            backup: Some(backup),
-        } = run_setup_at(&path, true).unwrap()
-        else {
-            panic!("reset should report its backup");
-        };
+        let result = settings::reset(&path, None).unwrap();
+        let backup = result["backup"]
+            .as_str()
+            .expect("reset should report its backup");
         assert_eq!(fs::read(backup).unwrap(), original);
         assert_eq!(Config::load_existing(&path).unwrap(), Config::default());
     }

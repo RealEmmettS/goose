@@ -108,6 +108,12 @@ pub enum Command {
     /// Internal terminal helper launched only by an operating-system control surface.
     #[command(name = "__control-surface-update", hide = true)]
     ControlSurfaceUpdate,
+    /// Restore factory settings and remove saved profiles. Back up the old file first.
+    Reset {
+        /// Reset only this file instead of the per-user default.
+        #[arg(long, value_name = "PATH")]
+        config: Option<PathBuf>,
+    },
     /// Create or refresh the user config file.
     Setup {
         /// Use a specific config.toml instead of the per-user default.
@@ -259,7 +265,12 @@ where
         _ => {}
     }
 
-    if command_idx > 1 && matches!(args[command_idx].as_str(), "start" | "config" | "setup") {
+    if command_idx > 1
+        && matches!(
+            args[command_idx].as_str(),
+            "start" | "config" | "setup" | "reset"
+        )
+    {
         let prefix: Vec<_> = args.drain(1..command_idx).collect();
         args.splice(2..2, prefix);
     }
@@ -538,8 +549,8 @@ mod tests {
     }
 
     #[test]
-    fn config_path_is_scoped_to_start_config_and_setup() {
-        for command in ["start", "config", "setup"] {
+    fn config_path_is_scoped_to_commands_that_use_it() {
+        for command in ["start", "config", "setup", "reset"] {
             assert!(
                 Cli::try_parse_normalized(["honk300", command, "--config", "custom.toml"]).is_ok(),
                 "{command} should accept --config"
