@@ -140,6 +140,22 @@ class MacosPackagingTests(unittest.TestCase):
             PACKAGE.index('codesign --force --options runtime --sign - "$BIN"'),
         )
 
+    def test_dock_portrait_is_distinct_from_the_menu_template(self) -> None:
+        assets = ROOT / "settings" / "assets" / "launcher"
+        for name, size in (("Goose.png", 1024), ("icon.png", 512)):
+            width, height, rgba = decode_rgba_png(assets / name)
+            self.assertEqual((width, height), (size, size))
+            alpha = rgba[3::4]
+            self.assertEqual(alpha[0], 0)
+            self.assertEqual(alpha[-1], 0)
+            # A full portrait on the icon grid, with room for the system mask.
+            opaque = alpha.count(255) / len(alpha)
+            self.assertGreater(opaque, 0.56)
+            self.assertLess(opaque, 0.66)
+            self.assertEqual(alpha[(height // 2) * width + width // 2], 255)
+        self.assertEqual(PACKAGE.count('"$ROOT/settings/assets/launcher/Goose.png" --out'), 2)
+        self.assertLess(PACKAGE.index("iconutil -c icns"), PACKAGE.index('codesign --force'))
+
     def test_status_icon_uses_application_artwork_sealed_before_signing(self) -> None:
         width, height, pixels = decode_rgba_png(STATUS_ICON_RUNTIME_PATH)
         self.assertEqual((width, height), (512, 512))

@@ -10,7 +10,7 @@ fn linux_application_icon_is_complete_idempotent_and_preserves_foreign_content()
     write_linux_application_icon(&icon).unwrap();
     assert_eq!(
         fs::read(&icon).unwrap().as_slice(),
-        include_bytes!("../../settings/assets/icon.png")
+        include_bytes!("../../settings/assets/launcher/icon.png")
     );
     write_linux_application_icon(&icon).unwrap();
     fs::write(&icon, b"unrelated saved image").unwrap();

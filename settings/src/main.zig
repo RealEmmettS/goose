@@ -1049,7 +1049,9 @@ pub fn main(init: std.process.Init) !void {
         .app_name = "honk300-settings",
         .window_title = "Goose",
         .bundle_id = "dev.emmetts.honk300.settings",
-        .icon_path = "assets/icon.png",
+        // Inside the signed bundle the native host should use Goose.icns.
+        // Do not let the launch directory override the sealed Dock icon.
+        .icon_path = if (mac and std.mem.endsWith(u8, parent, ".app/Contents/MacOS")) "" else "assets/launcher/icon.png",
         .default_frame = geometry.RectF.init(0, 0, window_width, window_height),
         .restore_state = false,
         .js_window_api = false,

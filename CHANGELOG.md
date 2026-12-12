@@ -18,12 +18,13 @@ features and installation, and [readiness records](docs/readiness/) for release 
 - Drain transient AppKit objects from the initial menu and overlay setup before entering the presentation loop.
 - Pace AppKit around presentation deadlines while retaining the fixed simulation, avoid redundant bitmap clears and observer work, and wake Unix listeners on demand.
 - Refresh the task board with its guarded detail transactions and extend native settings, accessibility and cross-platform launcher tests.
-
+- Package a high-resolution Goose portrait for Finder, the Dock, Windows application resources and Linux desktop entries. Keep a transparent glyph for template rendering and StatusNotifier.
 - Align Mac navigation with System Settings using search, fixed icon columns, AppKit symbols, grouped rows and clear selected states.
 - Rewrite the README around the website’s platform-specific install recommendations, first-run controls and updates. Link the detailed engineering and qualification records.
 
 ### Fixed
 - Report a restart after save or reset only when still pending or unconfirmed. Preserve a running overlay’s deferred restart across subsequent edits.
+- Traverse each native Accessibility element once when AppKit menu items link back to the application.
 - Require completed profile, modal and draft transitions before native fixture readback, including repeated status messages.
 - Scroll saved profile rows into view before native test clicks on shorter settings panes and verify their complete bounds.
 - Keep the draft authoritative for SDK switches. Scroll clipped native controls into view in fixtures and verify app launch and close independently of held installer leases.

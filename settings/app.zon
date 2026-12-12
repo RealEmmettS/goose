@@ -4,7 +4,7 @@
     .display_name = "Goose",
     .description = "Controls and settings for Goose.",
     .version = "1.12.0",
-    .icons = .{"assets/icon.png"},
+    .icons = .{"assets/launcher/icon.png"},
     .platforms = .{ "macos", "windows", "linux" },
     .permissions = .{ "view", "command" },
     .capabilities = .{ "native_views", "gpu_surfaces" },

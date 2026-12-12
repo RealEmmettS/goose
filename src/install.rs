@@ -3579,7 +3579,7 @@ fn linux_desktop_entry(exe: &Path, icon: &Path, autostart: bool) -> String {
 #[cfg(any(test, target_os = "linux"))]
 fn write_linux_application_icon(path: &Path) -> io::Result<()> {
     use std::io::Write;
-    let artwork = include_bytes!("../settings/assets/icon.png");
+    let artwork = include_bytes!("../settings/assets/launcher/icon.png");
     match fs::OpenOptions::new()
         .write(true)
         .create_new(true)

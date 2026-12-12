@@ -1,6 +1,6 @@
 # Goose
 
-<img align="right" src="settings/assets/icon.png" alt="Goose app icon" width="96">
+<img align="right" src="settings/assets/launcher/icon.png" alt="Goose app icon" width="96">
 
 Goose is a free desktop toy for Windows, macOS, and Linux. It waddles across your screens, honks, and leaves muddy footprints. Depending on your settings and desktop, it might drop off a note or make off with your cursor. Rub the goose for about two and a half seconds to earn a few hearts.
 

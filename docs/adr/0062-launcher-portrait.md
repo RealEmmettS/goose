@@ -1,0 +1,13 @@
+# 0062 — Close-up launcher portrait and transparent menu artwork
+
+## Decision
+
+The Dock screenshot showed a small full-body goose on an automatic grey tile. Use a close-up white goose with an orange bill on blue for Finder, the Dock, Windows application resources and Linux desktop launchers. Keep the platform-specific small controls recognizable.
+
+This updates the launcher and tray artwork relationship in ADR 0054. The macOS menu item continues to use the transparent full-body image as a template. The Linux StatusNotifier retains the same full-color silhouette. Windows uses its small native application resource for the notification area. The status item names, actions, permissions and installation ownership stay unchanged.
+
+Use the checked-in 1024-pixel portrait for the ten Mac iconset representations. A bundled settings window leaves the Dock icon to the sealed application bundle even if the working directory contains another icon. Linux uses the 512-pixel export for shell, source and Debian installs. Windows uses seven embedded icon sizes in the launcher, controls and installers. The website keeps its approved artwork and the desktop character keeps its procedural model.
+
+## Verification
+
+Check the mask, resolution, and visible area of both PNGs. Decode the packaged ICNS with AppKit and verify the Mac status template separately. Check the ICO directory and retain the existing MSI, Linux package and installation comparisons. See [artwork sources](../../Assets/UI/README.md) for the export command.

@@ -26,9 +26,14 @@ static id attribute(id element, CFStringRef name) {
 static NSArray *tree(void) {
     NSMutableArray *pending = [NSMutableArray arrayWithObject:(__bridge id)application];
     NSMutableArray *nodes = [NSMutableArray array];
+    // AppKit can link a menu item back to AXApplication. Visit each native
+    // element once, retaining the original limit on distinct elements.
+    NSMutableSet *visited = [NSMutableSet set];
     while (pending.count && nodes.count < 640) {
         id node = pending.lastObject;
         [pending removeLastObject];
+        if ([visited containsObject:node]) continue;
+        [visited addObject:node];
         [nodes addObject:node];
         id children = attribute(node, kAXChildrenAttribute);
         if ([children isKindOfClass:[NSArray class]]) [pending addObjectsFromArray:children];

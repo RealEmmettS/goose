@@ -72,3 +72,4 @@ This folder records durable architecture decisions for `honk300`. Use it when a 
 - [0059 — Refresh the recognized managed installation](./0059-cross-platform-managed-reinstall.md)
 - [0060 — Locate the running Mac app from command aliases](./0060-macos-command-image-identity.md)
 - [0061 — Goose Home, expressive motion and AppKit pacing](./0061-goose-home-motion-and-pacing.md)
+- [0062 — Close-up launcher portrait and transparent menu artwork](./0062-launcher-portrait.md)

@@ -143,6 +143,7 @@ def build_package_tree(
         Path(__file__).resolve().parents[1]
         / "settings"
         / "assets"
+        / "launcher"
         / "icon.png"
     )
     icon_destination = (

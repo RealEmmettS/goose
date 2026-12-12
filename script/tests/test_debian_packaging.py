@@ -11,7 +11,7 @@ from pathlib import Path
 
 
 ROOT = Path(__file__).resolve().parents[2]
-APP_ICON = ROOT / "settings" / "assets" / "icon.png"
+APP_ICON = ROOT / "settings" / "assets" / "launcher" / "icon.png"
 SCRIPT = ROOT / "script" / "package_deb.py"
 SPEC = importlib.util.spec_from_file_location("package_deb", SCRIPT)
 assert SPEC and SPEC.loader

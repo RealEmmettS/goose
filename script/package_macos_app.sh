@@ -73,13 +73,14 @@ ditto "$ROOT/settings/assets/icon.png" \
   "$RESOURCES_DIR/Goose-status.png"
 
 # Keep the receipt/TCC-owned bundle location while Finder and Spotlight show Goose through
-# the standard localized display name. The icon is sealed with the signed app.
+# the standard localized display name. Use the high-resolution Dock portrait
+# here. The separate status image above must retain a transparent silhouette.
 mkdir -p "$RESOURCES_DIR/en.lproj" "$STAGE_DIR/Goose.iconset"
 printf 'CFBundleDisplayName = "Goose";\nCFBundleName = "Goose";\n' > "$RESOURCES_DIR/en.lproj/InfoPlist.strings"
 for size in 16 32 128 256 512; do
-  sips -z "$size" "$size" "$ROOT/settings/assets/icon.png" --out "$STAGE_DIR/Goose.iconset/icon_${size}x${size}.png" >/dev/null
+  sips -z "$size" "$size" "$ROOT/settings/assets/launcher/Goose.png" --out "$STAGE_DIR/Goose.iconset/icon_${size}x${size}.png" >/dev/null
   doubled=$((size * 2))
-  sips -z "$doubled" "$doubled" "$ROOT/settings/assets/icon.png" --out "$STAGE_DIR/Goose.iconset/icon_${size}x${size}@2x.png" >/dev/null
+  sips -z "$doubled" "$doubled" "$ROOT/settings/assets/launcher/Goose.png" --out "$STAGE_DIR/Goose.iconset/icon_${size}x${size}@2x.png" >/dev/null
 done
 iconutil -c icns "$STAGE_DIR/Goose.iconset" -o "$RESOURCES_DIR/Goose.icns"
 

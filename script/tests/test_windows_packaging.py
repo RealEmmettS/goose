@@ -221,7 +221,7 @@ class WindowsPackagingTests(unittest.TestCase):
     def test_windows_app_launcher_has_a_branded_multi_resolution_resource(self) -> None:
         self.assertTrue(APP_ICON.is_file())
         self.assertTrue(
-            {(16, 16), (32, 32), (48, 48), (256, 256)}.issubset(
+            {(size, size) for size in (16, 24, 32, 48, 64, 128, 256)}.issubset(
                 ico_sizes(APP_ICON)
             )
         )

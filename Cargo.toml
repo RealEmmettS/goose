@@ -61,6 +61,7 @@ include = [
     "/THIRD_PARTY_ASSETS.md",
     "/Assets/**",
     "/settings/assets/icon.png",
+    "/settings/assets/launcher/icon.png",
     "/crates/**",
     "/src/**",
     "/integrations/kwin/**",
@@ -152,7 +153,7 @@ cargo-dist-version = "0.31.0"
 ci = "github"
 allow-dirty = ["ci"]
 installers = []
-include = ["THIRD_PARTY_ASSETS.md", "settings/assets/icon.png"]
+include = ["THIRD_PARTY_ASSETS.md", "settings/assets/launcher/icon.png"]
 targets = [
     "aarch64-pc-windows-msvc",
     "x86_64-pc-windows-msvc",

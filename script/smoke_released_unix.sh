@@ -134,7 +134,7 @@ PY
     grep -Fx 'NoDisplay=true' "$IDENTITY_DESKTOP" >/dev/null
     grep -Fx "Exec=\"$BINARY\"$desktop_action" "$IDENTITY_DESKTOP" >/dev/null
     [ -L "$THEMED_ICON" ] && [ "$(readlink "$THEMED_ICON")" = "$DEST/current/icon.png" ]
-    cmp "$THEMED_ICON" "$PROJECT_ROOT/settings/assets/icon.png"
+    cmp "$THEMED_ICON" "$PROJECT_ROOT/settings/assets/launcher/icon.png"
   else
     codesign --verify --deep --strict "$DEST"
     lipo "$BINARY" -verify_arch x86_64
@@ -210,7 +210,7 @@ if [ "$OS" = Linux ] && [ "${HONK300_RUN_LINUX_OVERLAY_SMOKE:-false}" = true ]; 
   EVIDENCE_DIR="${HONK300_LINUX_EVIDENCE_DIR:-}"
   [ -n "$EVIDENCE_DIR" ] || { printf 'Linux overlay evidence directory is required\n' >&2; exit 1; }
   xvfb-run -a /usr/bin/python3 "$PROJECT_ROOT/script/verify_linux_app_identity.py" \
-    --expected-icon "$PROJECT_ROOT/settings/assets/icon.png" \
+    --expected-icon "$PROJECT_ROOT/settings/assets/launcher/icon.png" \
     --expected-binary "$BINARY" \
     --evidence "$EVIDENCE_DIR/linux-application-identity.json"
   binary_before_overlay="$(file_sha256 "$BINARY")"
