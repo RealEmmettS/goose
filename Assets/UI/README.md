@@ -2,7 +2,7 @@
 
 The launcher illustration is drawn in [Goose.svg](Goose.svg). The orange bill overlaps a stolen desktop pointer. Solid shapes and a cream outline keep the pointer visible on dark and light desktops. The desktop character and appearance preview use the procedural renderer. See [ADR 0062](../../docs/adr/0062-launcher-portrait.md).
 
-- `settings/assets/launcher/Goose.png` is the 1024-pixel master with the native icon grid applied once. Mac packaging creates the ICNS from it before signing.
+- `settings/assets/launcher/Goose.png` is the 1024-pixel master with the native icon grid applied once. Mac packaging creates the ICNS before signing. The smallest bitmap is 64 pixels so Finder can derive smaller views without a second gray frame.
 - `settings/assets/launcher/icon.png` is the 512-pixel Linux application and desktop-entry icon. The portable archive still carries the file as `icon.png`.
 - `Assets/UI/honk300-app.ico` contains the Windows sizes from 16 to 256 pixels. Resource 1 serves the launcher, settings window, and notification area. The installers use the same ICO.
 - `settings/assets/icon.png` is the full-body image. macOS uses its alpha as the 18-point menu template. Linux rasterizes it once for StatusNotifier with straight-alpha ARGB in network byte order.

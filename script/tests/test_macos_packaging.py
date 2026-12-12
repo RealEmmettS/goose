@@ -156,6 +156,13 @@ class MacosPackagingTests(unittest.TestCase):
         self.assertEqual(PACKAGE.count('"$ROOT/settings/assets/launcher/Goose.png" --out'), 2)
         self.assertLess(PACKAGE.index("iconutil -c icns"), PACKAGE.index('codesign --force'))
 
+    def test_small_finder_icons_scale_from_retina_artwork(self) -> None:
+        self.assertIn('scratch="$(mktemp -d "$STAGE_DIR/launcher.XXXXXX")"', PACKAGE)
+        self.assertIn('iconset="$scratch/Goose.iconset"', PACKAGE)
+        self.assertIn("for size in 32 128 256 512; do", PACKAGE)
+        self.assertIn("if ((size > 32)); then", PACKAGE)
+        self.assertIn('iconutil -c icns "$iconset" -o "$RESOURCES_DIR/Goose.icns"', PACKAGE)
+
     def test_status_icon_uses_application_artwork_sealed_before_signing(self) -> None:
         width, height, pixels = decode_rgba_png(STATUS_ICON_RUNTIME_PATH)
         self.assertEqual((width, height), (512, 512))

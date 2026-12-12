@@ -75,14 +75,24 @@ ditto "$ROOT/settings/assets/icon.png" \
 # Keep the receipt/TCC-owned bundle location while Finder and Spotlight show Goose through
 # the standard localized display name. Use the high-resolution Dock portrait
 # here. The separate status image above must retain a transparent silhouette.
-mkdir -p "$RESOURCES_DIR/en.lproj" "$STAGE_DIR/Goose.iconset"
+mkdir -p "$RESOURCES_DIR/en.lproj"
 printf 'CFBundleDisplayName = "Goose";\nCFBundleName = "Goose";\n' > "$RESOURCES_DIR/en.lproj/InfoPlist.strings"
-for size in 16 32 128 256 512; do
-  sips -z "$size" "$size" "$ROOT/settings/assets/launcher/Goose.png" --out "$STAGE_DIR/Goose.iconset/icon_${size}x${size}.png" >/dev/null
-  doubled=$((size * 2))
-  sips -z "$doubled" "$doubled" "$ROOT/settings/assets/launcher/Goose.png" --out "$STAGE_DIR/Goose.iconset/icon_${size}x${size}@2x.png" >/dev/null
-done
-iconutil -c icns "$STAGE_DIR/Goose.iconset" -o "$RESOURCES_DIR/Goose.icns"
+(
+  # Finder adds a second gray tile to 16 and 32 pixel bitmaps. Let IconServices
+  # scale from 64 px for small views. A fresh directory excludes stale sizes.
+  scratch="$(mktemp -d "$STAGE_DIR/launcher.XXXXXX")"
+  trap 'rm -rf "$scratch"' EXIT
+  iconset="$scratch/Goose.iconset"
+  mkdir "$iconset"
+  for size in 32 128 256 512; do
+    if ((size > 32)); then
+      sips -z "$size" "$size" "$ROOT/settings/assets/launcher/Goose.png" --out "$iconset/icon_${size}x${size}.png" >/dev/null
+    fi
+    doubled=$((size * 2))
+    sips -z "$doubled" "$doubled" "$ROOT/settings/assets/launcher/Goose.png" --out "$iconset/icon_${size}x${size}@2x.png" >/dev/null
+  done
+  iconutil -c icns "$iconset" -o "$RESOURCES_DIR/Goose.icns"
+)
 
 cat > "$CONTENTS_DIR/Info.plist" <<PLIST
 <?xml version="1.0" encoding="UTF-8"?>
