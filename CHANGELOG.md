@@ -7,6 +7,9 @@ features and installation, and [readiness records](docs/readiness/) for release 
 
 ## [Unreleased]
 
+### Behind the scenes
+- Upgrade the project board and seven SHAUGHV Tasks skills to 1.8.1 with verified local upgrades, shared worktrees and offline assets.
+
 ### Fixed
 - Handle empty runtime logs in the Windows tray verification script. Keep the independent shell probes and all required recovery messages.
 

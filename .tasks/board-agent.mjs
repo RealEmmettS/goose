@@ -1,23 +1,136 @@
 import fs from 'node:fs';
 import { randomBytes } from 'node:crypto';
 import './board-records.js';
+import { sessionInfo } from './board-project.mjs';
 
 const usage = [
   'node .tasks/board-server.mjs agent <action>',
+  'brief [ID] | checkin ID --by NAME --text UPDATE | checkout ID --by NAME',
+  'Use --session KEY on task commands for distinct parallel sessions.',
   'read board | milestones | task ID | milestone ID | memory PATH | memory-tree',
   'delete milestone ID --revision HASH (detail record only)',
   'write <same document> --revision HASH < edited.md',
   'write board --revision HASH --complete ID --detail-revision HASH < edited.md',
-  'write board --revision HASH --delete ID --detail-revision HASH < edited.md',
+  'write board --revision HASH --delete ID < edited.md',
   'create --title TITLE [--to SECTION] [--by NAME]',
   'claim ID --by NAME | move ID --to SECTION | complete ID | reopen ID',
   'comment ID --by NAME --text MESSAGE',
-  'result ID --by NAME --text MESSAGE',
+  'result ID --by NAME --text MESSAGE | finish ID --by NAME --text VERIFIED_RESULT',
   'criterion ID --text MESSAGE',
   'Use --file PATH instead of stdin for write, or for the text of a new entry.',
 ].join('\n');
 
-export async function agent(args, connect) {
+export async function agent(argv, connect, origin) {
+  let args = [...argv];
+  const session = args.findIndex(
+    (value, i) => value === '--session' && (i === 1 || !args[i - 1].startsWith('--')),
+  );
+  const explicit = session < 0 ? '' : args.splice(session, 2)[1];
+  if (session >= 0 && !explicit) throw Error('Supply a session key.');
+  const [action, id] = args;
+  if (!action || action === 'help' || action === '--help') return { usage };
+  const byIndex = args.findIndex((arg, i) => arg === '--by' && i % 2 === (args[0] === 'create' ? 1 : 0));
+  const by = byIndex >= 0 ? args[byIndex + 1] : '';
+  const identity = sessionInfo(
+    origin,
+    explicit || process.env.CODEX_THREAD_ID || process.env.CLAUDE_CODE_SESSION_ID || by || 'default',
+  );
+  const connection = await connect();
+  const { url, boardId } = connection;
+  const send = async (endpoint, data) => {
+    const response = await fetch(new URL('/api/' + endpoint, url), {
+      method: 'POST',
+      headers: { 'X-Expected-Board-Id': boardId, 'Content-Type': 'application/json' },
+      redirect: 'error',
+      body: JSON.stringify({ ...identity, ...data }),
+      signal: AbortSignal.timeout(5500),
+    });
+    if (!response.ok || response.headers.get('x-board-id') !== boardId)
+      throw Error('Board coordination unavailable');
+    return response.json();
+  };
+  const run = (words) => operate(words, async () => connection);
+  let result, closureError;
+  if (action === 'brief') {
+    if (id && !/^[a-z0-9]{2,8}$/.test(id)) throw Error('Supply a task ID.');
+    const board = await run(['read', 'board']);
+    let stage = '';
+    const rows = [];
+    let selected = false;
+    const subtasks = [];
+    for (const line of board.markdown.split(/\r?\n/)) {
+      if (line.trim() && !/^\s/.test(line)) selected = false;
+      if (selected && /^\s+- \[ \]/.test(line)) subtasks.push(line.trim().slice(0, 160));
+      if (line.startsWith('## ')) stage = line.slice(3).replaceAll('**', '').trim();
+      if (/^- \[[ xX]\]/.test(line) && (id ? line.trimEnd().endsWith('#' + id) : line.startsWith('- [ ]'))) {
+        selected = !!id;
+        rows.push({ stage, task: line.length > 240 ? line.slice(0, 222) + '… ' + line.slice(-12) : line });
+      }
+    }
+    if (id) {
+      if (!rows.length) throw Error('Task not found.');
+      const detail = await run(['read', 'task', id]);
+      result = {
+        ...rows[0],
+        ...(subtasks.length && { openSubtasks: subtasks.slice(0, 4), remaining: subtasks.length }),
+        context: globalThis.ShaughvTaskRecords.compact(detail.markdown).summary,
+      };
+    } else {
+      const rank = (r) => ({ review: 1, active: 2, 'to-do': 3 })[r.stage.toLowerCase()] || 4;
+      result = { open: rows.length, tasks: rows.sort((a, b) => rank(a) - rank(b)).slice(0, 8) };
+    }
+  } else if (action === 'checkout') {
+    if (!/^[a-z0-9]{2,8}$/.test(id)) throw Error('Supply a task ID.');
+    result = { ok: true, id };
+  } else {
+    if (action === 'checkin') args[0] = 'comment';
+    if (action === 'finish') args[0] = 'result';
+    if (['comment', 'result'].includes(args[0])) {
+      const fileIndex = args.findIndex((arg, i) => i >= 2 && i % 2 === 0 && arg === '--file');
+      if (fileIndex >= 0) args.splice(fileIndex, 2, '--text', fs.readFileSync(args[fileIndex + 1], 'utf8'));
+    }
+    // Only close against the task and board versions that accompanied the verified result.
+    const board = action === 'finish' ? await run(['read', 'board']) : null;
+    result = await run(args);
+    if (board) {
+      try {
+        result = await operate(['complete', id], async () => connection, {
+          board: board.revision,
+          detail: result.revision,
+        });
+      } catch (error) {
+        closureError = Error('Result saved. Check the task before retrying complete. ' + error.message);
+      }
+    }
+  }
+  if (['checkin', 'checkout', 'comment', 'result', 'complete', 'finish'].includes(action)) {
+    const index = args.findIndex((arg, i) => i >= 2 && i % 2 === 0 && arg === '--text');
+    const text = index < 0 ? '' : args[index + 1].replace(/\s+/g, ' ').trim().slice(0, 360);
+    try {
+      Object.assign(
+        result,
+        await send('activity', {
+          action: closureError ? 'result' : action === 'finish' ? 'complete' : action,
+          task: id,
+          by,
+          text,
+        }),
+      );
+    } catch {
+      result.activity = 'Session status unavailable';
+    }
+  }
+  if (closureError) throw closureError;
+  // Never fail a successful task write because a Git observation is unavailable.
+  try {
+    Object.assign(result, await send('notice', {}));
+  } catch {
+    /* optional */
+  }
+  return result;
+}
+
+async function operate(args, connect, certified) {
   const [action, resource, ...rest] = args;
   if (!action || action === 'help' || action === '--help') return { usage };
   const boardAction = ['claim', 'create', 'move', 'complete', 'reopen'].includes(action);
@@ -148,6 +261,8 @@ export async function agent(args, connect) {
         const detail = await request({}, new URL('/api/task?id=' + id, url));
         options['--complete'] = id;
         options['--detail-revision'] = detail.headers.get('X-Detail-Revision');
+        if (certified && (certified.board !== revision || certified.detail !== options['--detail-revision']))
+          throw Error('The board or task changed during verification.');
         block[0] = block[0].replace('- [ ]', '- [x]');
       }
       if (action === 'reopen')
@@ -171,10 +286,7 @@ export async function agent(args, connect) {
     headers['X-Completion-Task-Id'] = options['--complete'];
     headers['X-Completion-Detail-Revision'] = options['--detail-revision'] || '';
   }
-  if (options['--delete']) {
-    headers['X-Delete-Task-Id'] = options['--delete'];
-    headers['X-Delete-Detail-Revision'] = options['--detail-revision'] || '';
-  }
+  if (options['--delete']) headers['X-Delete-Task-Id'] = options['--delete'];
   const res = await request({ method: 'POST', headers, body: markdown });
   return { ok: true, resource: kind, id, revision: res.headers.get(header) };
 }

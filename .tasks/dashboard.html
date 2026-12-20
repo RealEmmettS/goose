@@ -5,14 +5,12 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>TASKS / SHAUGHV</title>
   <script src="./board-records.js"></script>
+  <script src="./workspace.js"></script>
   <script src="./board-config.js"></script>
-  <link rel="icon" type="image/svg+xml" href="https://cdn.shaughv.com/brand/shaughv/favicons/SHAUGHV-Favicon-Dark.svg" media="(prefers-color-scheme: light)">
-  <link rel="icon" type="image/svg+xml" href="https://cdn.shaughv.com/brand/shaughv/favicons/SHAUGHV-Favicon-Light.svg" media="(prefers-color-scheme: dark)">
-  <link rel="preconnect" href="https://cdn.shaughv.com" crossorigin>
-  <!-- SHAUGHV fonts: Makira titles, Geist interface text, and Geist Mono metadata. -->
-  <link rel="stylesheet" href="./vendor/fonts.css?v=aaf73a8b331a">
+  <link rel="icon" type="image/svg+xml" href="./vendor/brand/shaughv/favicons/SHAUGHV-Favicon-Dark.svg?v=da9406c8ddb8" media="(prefers-color-scheme: light)">
+  <link rel="icon" type="image/svg+xml" href="./vendor/brand/shaughv/favicons/SHAUGHV-Favicon-Light.svg?v=38daa7f62cd5" media="(prefers-color-scheme: dark)">
   <script defer src="./vendor/animated-brand-mark.js?v=5a26d999e385"></script>
-  <script defer src="./vendor/anime.min.js"></script>
+  <script defer src="./vendor/anime.min.js?v=b5ce1be3c3f5"></script>
   <script defer src="./vendor/shaughv-loader.js?v=9388d150e46a"></script>
   <script>
     (function () {
@@ -37,39 +35,49 @@
       <div class="header-left">
         <shaughv-mark class="brand-mark" data-icon-only data-static aria-label="SHAUGHV"></shaughv-mark>
         <div class="project-heading">
-          <div class="eyebrow">Project workspace</div>
           <h1 id="appTitle" class="app-title">Tasks</h1>
         </div>
       </div>
+      <nav class="view-toggle" id="mainTabToggle" aria-label="Workspace">
+        <button id="overviewTabBtn" data-tab="overview" hidden>Overview</button>
+        <button id="tasksTabBtn" data-tab="tasks" class="active" aria-pressed="true">Tasks</button>
+        <button id="agentsTabBtn" data-tab="agents" hidden>Agents</button>
+        <button id="memoryTabBtn" data-tab="memory" aria-pressed="false">Memory</button>
+      </nav>
       <div class="header-actions">
-        <button id="projectBrief" hidden>Agent brief</button>
-        <label class="theme-control"><span class="appearance-label">Appearance</span>
-        <select id="themeToggle" aria-label="Appearance"><option value="system">System</option><option value="light">Light</option><option value="dark">Dark</option></select>
-        </label>
+        <details class="popover" id="repoMenu" hidden><summary></summary><div class="menu" id="repoInfo"></div></details>
+        <button id="addFromHome" class="primary" hidden>New task</button>
+        <details class="popover" id="settingsMenu">
+          <summary aria-label="Project options" title="Project options"><svg width="19" height="19" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg></summary>
+          <div class="menu">
+            <div id="homeOptions" hidden><span>Start on</span><div class="view-toggle" id="defaultChoices"></div></div>
+            <label class="theme-control">Appearance
+              <select id="themeToggle" aria-label="Appearance"><option value="system">System</option><option value="light">Light</option><option value="dark">Dark</option></select>
+            </label>
+            <button id="projectBrief" hidden>Agent brief</button>
+            <button id="addMilestone" hidden>New milestone</button>
+            <button id="openTaskBtn">Select File</button><button id="openMemoryBtn" style="display:none">Open Folder</button>
+          </div>
+        </details>
+        <button id="saveBtn" class="primary" disabled style="display:none">Save</button>
       </div>
     </header>
-    <nav class="workspace-toolbar" aria-label="Workspace">
-      <div class="toolbar-start">
-        <div class="view-toggle" id="mainTabToggle">
-          <button id="tasksTabBtn" class="active" aria-pressed="true">Tasks</button><button id="memoryTabBtn" aria-pressed="false">Memory</button>
-        </div>
+    <div id="welcome" hidden>
+      <span>Start on</span><div class="view-toggle" id="firstChoices"></div>
+      <button id="keepHome" aria-label="Dismiss and keep Overview" title="Keep Overview">&times;</button>
+    </div>
+    <main class="tab-panel summary-panel" id="overviewPanel" tabindex="-1"></main>
+    <main class="tab-panel summary-panel" id="agentsPanel" tabindex="-1"></main>
+    <main class="tab-panel active" id="tasksPanel" tabindex="-1">
+      <div class="task-tools" id="taskTools" hidden>
         <div class="view-toggle" id="taskViewToggle" aria-label="Task layout">
           <button id="boardViewBtn" class="active" aria-pressed="true">Board</button><button id="listViewBtn" aria-pressed="false">List</button>
         </div>
-      </div>
-      <div class="toolbar-end buttons">
-        <button id="openTaskBtn">Select File</button><button id="openMemoryBtn" style="display:none">Open Folder</button>
-        <button id="saveBtn" class="primary" disabled style="display:none">Save</button>
-      </div>
-    </nav>
-
-    <!-- TASKS TAB PANEL -->
-    <main class="tab-panel active" id="tasksPanel" tabindex="-1">
-      <div class="task-tools" id="taskTools" hidden>
         <div class="task-search"><label class="sr-only" for="taskSearch">Search tasks</label><input id="taskSearch" type="search" placeholder="Search tasks, people, or #id" autocomplete="off" aria-keyshortcuts="/"></div>
         <label class="sr-only" for="taskFilter">Show tasks</label>
         <select id="taskFilter"><option value="all">All tasks</option><option value="open">Open</option><option value="active">Active</option><option value="review">In review</option><option value="blocked">Blocked</option><option value="completed">Completed</option></select>
         <label class="sr-only" for="ownerFilter">Filter by owner</label><select id="ownerFilter"><option value="">All owners</option></select>
+        <button id="milestoneToggle" hidden aria-controls="msRailBody"></button>
         <button id="newTaskBtn" class="primary" aria-expanded="false" aria-controls="taskComposer" aria-keyshortcuts="n">New task</button>
       </div>
       <form class="task-composer" id="taskComposer" hidden>
@@ -93,7 +101,7 @@
     </main>
 
     <!-- MEMORY TAB PANEL -->
-    <div class="tab-panel" id="memoryPanel">
+    <div class="tab-panel" id="memoryPanel" tabindex="-1">
       <div id="memoryEmptyState" class="empty-state">
         <shaughv-mark aria-label="SHAUGHV" style="display:block; height: 88px; width: 88px; color: var(--accent); margin: 0 auto 28px;"></shaughv-mark>
         <p style="margin-bottom: 8px; font-family: var(--font-display); text-transform: uppercase; letter-spacing: 0.02em; font-size: 20px; color: var(--text-primary);">Workplace memory</p>
@@ -116,7 +124,7 @@
         <span class="shaughv-footer__wordmark" role="img" aria-label="SHAUGHV"></span>
         <span class="shaughv-footer__crest" role="img" aria-label="Shaughnessy crest"></span>
       </div>
-      <small>© 2026 Emmett Shaughnessy</small>
+      <small>© <span id="brandYear"></span> SHAUGHV &amp; ES Development LLC</small>
     </div>
   </footer>
 
@@ -151,7 +159,7 @@
       <div class="modal-body" id="tmBody"></div>
       <div class="modal-footer">
         <button class="tm-btn" id="tmDelete" style="margin-right:auto; color:var(--danger); border-color:var(--danger);">Delete task</button>
-        <button id="tmHandoff" class="tm-btn" title="Copy this task and its saved notes to continue in Codex or ChatGPT">Copy handoff</button>
+        <button id="tmHandoff" class="tm-btn" title="Copy a short summary. Shift-click for full notes.">Copy handoff</button>
         <button id="tmDoneBtn">Close</button><button id="tmCompleteBtn" class="primary">Mark complete</button>
       </div>
     </div>
@@ -216,7 +224,7 @@
     })();
 
     // ===== SHARED STATE =====
-    let activeMainTab = 'tasks'; // 'tasks' or 'memory'
+    let activeMainTab = 'tasks';
 
     // When this page is served by board-server.mjs over http(s), we talk to its REST + SSE
     // API and the files live server-side (clean, reliable, auto-loading). When it's opened
@@ -249,7 +257,7 @@
         filePathEl.title = sourceMismatch;
         return;
       }
-      if (activeMainTab === 'tasks') {
+      if (activeMainTab !== 'memory') {
         if (SERVER_MODE && taskFileName) {
           const source = serverTasksPath || (boardRepoName ? boardRepoName + '/.tasks/TASKS.md' : 'TASKS.md');
           filePathEl.textContent = 'Live · ' + compactSourcePath(source);
@@ -279,6 +287,7 @@
       const title = cleanBoardTitle(configuredTitle) || cleanBoardTitle(repoName) || 'Tasks';
       boardTitle = title;
       appTitleEl.textContent = title;
+      appTitleEl.title = title;
       document.title = title.toUpperCase() + ' / TASKS / SHAUGHV';
       if (repoName) boardRepoName = repoName;
       updateSourceDisplay();
@@ -311,6 +320,7 @@
     }
 
     // ===== MAIN TAB SWITCHING =====
+    let projectUI;
     const tasksTabBtn = document.getElementById('tasksTabBtn');
     const memoryTabBtn = document.getElementById('memoryTabBtn');
     const tasksPanel = document.getElementById('tasksPanel');
@@ -324,27 +334,23 @@
       if (tab !== 'tasks' && tmTask) { await closeTaskModal(); if (tmTask) return; }
       activeMainTab = tab;
 
-      tasksTabBtn.classList.toggle('active', tab === 'tasks');
-      memoryTabBtn.classList.toggle('active', tab === 'memory');
-      tasksTabBtn.setAttribute('aria-pressed', String(tab === 'tasks'));
-      memoryTabBtn.setAttribute('aria-pressed', String(tab === 'memory'));
-
-      tasksPanel.classList.toggle('active', tab === 'tasks');
-      memoryPanel.classList.toggle('active', tab === 'memory');
-
-      // Show/hide view toggle for tasks
-      taskViewToggle.style.display = tab === 'tasks' ? 'flex' : 'none';
-
-      // Show/hide appropriate buttons
-      openTaskBtn.style.display = tab === 'tasks' ? 'inline-flex' : 'none';
+      for (const button of document.querySelectorAll('#mainTabToggle [data-tab]')) {
+        const selected = button.dataset.tab === tab;
+        button.classList.toggle('active',selected);
+        button.setAttribute('aria-pressed', String(selected));
+        document.getElementById(button.dataset.tab+'Panel').classList.toggle('active',selected);
+      }
+      document.querySelector('.skip-link').href = '#'+tab+'Panel';
+      document.getElementById('addFromHome').hidden = tab !== 'overview';
+      openTaskBtn.style.display = tab === 'memory' ? 'none' : 'inline-flex';
       openMemoryBtn.style.display = tab === 'memory' ? 'inline-flex' : 'none';
-      saveBtn.style.display = tab === 'tasks' ? 'inline-flex' : 'none';
-
+      saveBtn.style.display = tab === 'tasks' && (!SERVER_MODE || hasChanges) ? 'inline-flex' : 'none';
+      if (tab === 'memory' && SERVER_MODE) loadMemoryFromServer();
+      if (tab === 'tasks' && taskFileName) renderTasks();
+      projectUI?.paint();
       updateSourceDisplay();
     }
-
-    tasksTabBtn.addEventListener('click', () => switchMainTab('tasks'));
-    memoryTabBtn.addEventListener('click', () => switchMainTab('memory'));
+    document.querySelectorAll('#mainTabToggle [data-tab]').forEach(btn => btn.onclick = () => switchMainTab(btn.dataset.tab));
 
     // ============================================================
     // ===== TASKS FUNCTIONALITY =====
@@ -521,9 +527,7 @@
     }
     function unmetNeeds(task) {
       if (!task.needs || !task.needs.length) return [];
-      // A prerequisite is "unmet" only if it exists and isn't done. Unknown/dangling ids
-      // are treated as satisfied so a card can never get permanently stuck.
-      return task.needs.filter(nid => { const t = taskById(nid); return t && !t.checked; });
+      return task.needs.filter(nid => !taskById(nid)?.checked);
     }
     function isBlocked(task) { return unmetNeeds(task).length > 0; }
     function openSubtasks(task) { return (task.subtasks || []).filter(st => !st.checked); }
@@ -797,10 +801,11 @@
       const available = Boolean(taskFileName || taskFileHandle);
       document.getElementById('taskTools').hidden = !available;
       document.getElementById('projectBrief').hidden = !available;
-      document.getElementById('taskResults').hidden = !available;
+
       const all = allTasks();
       const visible = sections.flatMap(s => visibleTasks(s.id));
       const filtered = Boolean(taskSearch || taskFilter !== 'all' || ownerFilter || activeMilestoneFilter);
+      document.getElementById('taskResults').hidden = !available || !filtered;
       const ownerSelect = document.getElementById('ownerFilter');
       const owners = [...new Set(all.map(t => t.owner).filter(Boolean))].sort((a,b) => a.localeCompare(b));
       if (ownerFilter && ownerFilter !== '__unassigned__' && !owners.includes(ownerFilter)) owners.push(ownerFilter);
@@ -987,7 +992,7 @@
       const metaBits = [];
       if ((task.needs || []).some(id => !taskById(id))) metaBits.push('<span class="chip warn">Missing prerequisite</span>');
       if (subTotal) metaBits.push(`<span title="subtasks done" style="display:inline-flex; align-items:center; gap:4px;">${icon('check-square', 12)}${subDone}/${subTotal}</span>`);
-      if (blocked) metaBits.push(`<span style="color: var(--accent); display:inline-flex; align-items:center; gap:4px;" title="Blocked until prerequisites are done">${icon('lock', 12)}needs ${unmet.map(id => '#' + id).join(', ')}</span>`);
+      if (blocked) metaBits.push(`<span style="color: var(--danger); display:inline-flex; align-items:center; gap:4px;" title="Blocked until prerequisites are done">${icon('lock', 12)}needs ${unmet.map(id => '#' + id).join(', ')}</span>`);
       if (task.milestoneId) {
         const m = milestoneById(task.milestoneId);
         metaBits.push(`<span class="chip" title="${m ? 'Milestone: ' + escapeHtml(m.title) : 'Unknown milestone #' + escapeHtml(task.milestoneId)}">${icon('target', 11)}<span class="chip-label">${m ? escapeHtml(m.title) : '#' + escapeHtml(task.milestoneId) + '?'}</span></span>`);
@@ -1394,12 +1399,6 @@
         return false;
       }
 
-      const detailState = detailPersistenceState(task.id);
-      if (!await taskDetailIsPersisted(task.id) || !detailState.revision) {
-        denyNudge('Load and save the task detail before deleting it');
-        return false;
-      }
-
       let removed = null;
       for (const section of sections) {
         const sectionTasks = tasks[section.id] || [];
@@ -1421,7 +1420,6 @@
             'X-Base-Mtime': String(lastModified),
             'X-Base-Board-Revision': lastBoardRevision,
             'X-Delete-Task-Id': task.id,
-            'X-Delete-Detail-Revision': detailState.revision,
           }),
           body: toMarkdown(),
         });
@@ -1539,6 +1537,7 @@
           return false;
         }
 
+        document.getElementById('homeOptions').dataset.pref = info.home || '';
         serverRoot = String(info.root);
         serverBoardId = info.boardId ? String(info.boardId) : '';
         const separator = serverRoot.includes('\\') ? '\\' : '/';
@@ -1584,7 +1583,7 @@
         } else renderTasks();
         setBoardSaveState('Task list saved');
         markBoardUpdated();             // an agent (or reload) just refreshed the board
-        showStatus(initial ? 'Live board connected' : 'Reloaded');
+
       } catch (e) { showStatus('Board load failed: ' + e.message); }
     }
 
@@ -1732,7 +1731,18 @@
         evtSource = new EventSource('/api/events');
         // Re-check identity on every initial connection/reconnect. A tab left open while its
         // old server stops therefore catches localhost port reuse before the next user action.
-        evtSource.addEventListener('open', () => { loadBoardIdentityFromServer(); });
+        evtSource.addEventListener('open', async () => {
+          const reconnect = filePathEl.dataset.connection === 'lost';
+          if (!await loadBoardIdentityFromServer()) return;
+          filePathEl.dataset.connection='ok';
+          updateSourceDisplay();
+          if (reconnect && !hasChanges && !isSaving && !tmTask) {
+            await loadMilestonesFromServer();
+            await loadTasksFromServer(false);
+          } else if (reconnect && tmTask) taskBoardReloadDeferred=true;
+          projectUI?.refresh();
+        });
+        evtSource.onerror=()=>{filePathEl.dataset.connection='lost';filePathEl.textContent='Reconnecting…';};
         evtSource.addEventListener('change', (e) => {
           let change = { kind: 'tasks' };
           try { change = JSON.parse(e.data) || change; } catch (_) {}
@@ -1740,6 +1750,7 @@
             failSourceIdentity(`This tab expected board ${serverBoardId}, but its live stream now identifies as ${change.boardId}.`);
             return;
           }
+          projectUI?.refresh();
           if (change.writer && change.writer === boardClientId) return;
           const kind = change.kind || 'tasks';
           if (kind === 'tasks') {
@@ -1794,6 +1805,7 @@
     function renderTasks() {
       document.querySelectorAll('.flip-ghost').forEach(ghost => ghost.getAnimations().forEach(animation => animation.cancel()));
       refreshTaskTools();
+      projectUI?.paint();
       if (currentView === 'board') {
         // FLIP: snapshot card positions BEFORE the DOM is rebuilt, then animate the deltas.
         const prevRects = (board && board.children.length > 0) ? captureCardRects() : null;
@@ -1822,7 +1834,9 @@
       addSectionBtn.className = 'board-add-section';
       addSectionBtn.dataset.addSection = 'true';
       addSectionBtn.type = 'button';
-      addSectionBtn.innerHTML = '<span style="color: var(--text-muted); font-size: 14px; font-weight: 500;">+ Add Section</span>';
+      addSectionBtn.title = 'Add section';
+      addSectionBtn.setAttribute('aria-label', 'Add section');
+      addSectionBtn.innerHTML = icon('plus',17);
       addSectionBtn.addEventListener('click', () => startAddingSection(addSectionBtn));
       board.appendChild(addSectionBtn);
     }
@@ -2248,7 +2262,7 @@
     async function openTaskFile() {
       if (isSaving) { showStatus('Wait for the task list to finish saving before reloading.'); return; }
       if (hasChanges && !await boardDialog('Reload and discard unsaved task-list changes?')) return;
-      if (SERVER_MODE) { await loadTasksFromServer(true); return; }
+      if (SERVER_MODE) { await loadTasksFromServer(false); projectUI?.refresh(); return; }
       try {
         [taskFileHandle] = await window.showOpenFilePicker({
           types: [{ description: 'Markdown', accept: { 'text/markdown': ['.md'] } }]
@@ -2618,7 +2632,7 @@
       }
       statsHtml += '</div>';
 
-      const claudeContent = renderMarkdownToHtml(memoryData.claudeMd.content);
+      const claudeContent = renderMarkdownToHtml(memoryData.claudeMd.content.replace(/^<!-- tasks-bootstrap: [^>]*-->\s*/,''));
 
       memoryContentContainer.innerHTML = `
         ${statsHtml}
@@ -3209,7 +3223,7 @@
     // [links](url). Everything is escaped before any tag is introduced.
     function renderTaskMarkdown(md) {
       if (!md || !md.trim()) {
-        return '<p style="color: var(--text-muted); font-style: italic;">No description yet. Click <strong>Edit</strong> to add a plan — lead with a one-glance <code>TT;DR:</code> summary.</p>';
+        return '<p style="color: var(--text-muted); font-style: italic;"></p>';
       }
       const esc = escapeHtml;
       const inline = (text) => {
@@ -3310,6 +3324,7 @@
         tmTask = replacement;
         tmTitleEl.value = replacement.title;
         tmIdEl.textContent = '#' + replacement.id;
+        sizeTitle(tmTitleEl);
         tmCheckboxEl.className = 'checkbox ' + (replacement.checked ? 'checked' : '');
         renderTaskModalBody();
       } else if (openId && !replacement) {
@@ -3671,18 +3686,18 @@
       const detailsAvailable = SERVER_MODE || staticTasksFolderVerified;
       const detailsReady = detailsAvailable && tmDetailLoaded;
       const detailsUnavailable = ' <span style="text-transform:none; letter-spacing:0; color:var(--text-muted); font-weight:normal;">— select the matching .tasks folder</span>';
-      const detailsLoading = ' <span style="text-transform:none; letter-spacing:0; color:var(--text-muted); font-weight:normal;">— loading durable task detail</span>';
+      const detailsLoading = ' <span style="text-transform:none; letter-spacing:0; color:var(--text-muted); font-weight:normal;">— loading</span>';
       const msOptions = ['<option value="">None</option>'].concat(milestones.map(m =>
         `<option value="${m.id}"${m.id === task.milestoneId ? ' selected' : ''}>${escapeHtml(m.title)}</option>`)).join('');
 
       const descriptionDraft = tmDescEditing ? document.querySelector('#tmDescArea textarea')?.value : undefined;
       tmBodyEl.innerHTML = `
-        ${task.checked ? `<div class="tm-blocked">${icon('lock', 13)} Reopen this task before changing its contract, subtasks, or durable detail.</div>` : ''}
+        ${task.checked ? `<div class="tm-blocked">${icon('lock', 13)} Reopen to make changes.</div>` : ''}
         <div class="tm-properties">
           <div class="tm-property"><label for="tmSection">Status</label><select id="tmSection" class="tm-note-input">${sectionOptions}</select></div>
           <div class="tm-property"><label for="tmOwner">Owner</label><input id="tmOwner" class="tm-note-input" placeholder="Person or agent" value="${escapeHtml(task.owner || '')}"></div>
           <div class="tm-property wide"><label for="tmNote">Context</label><input id="tmNote" class="tm-note-input" placeholder="One-line context" value="${escapeHtml(task.note || '')}"></div>
-          ${SERVER_MODE ? `<div class="tm-property"><label for="tmMilestone">Milestone</label><select id="tmMilestone" class="tm-note-input">${msOptions}</select></div>` : ''}
+          ${SERVER_MODE && (milestones.length || task.milestoneId) ? `<div class="tm-property"><label for="tmMilestone">Milestone</label><select id="tmMilestone" class="tm-note-input">${msOptions}</select></div>` : ''}
           <div class="tm-property wide"><label for="tmNeeds">Prerequisites</label><div id="tmPrerequisites"></div><select id="tmNeeds" class="tm-note-input"><option value="">Add a prerequisite…</option></select></div>
         </div>
         ${blockedLine}
@@ -3720,7 +3735,12 @@
         const section = document.createElement('details'); section.className = 'task-record-section'; section.open = current;
         const heading = document.createElement('summary'); heading.textContent = block.name;
         const content = document.createElement('div'); content.className = 'tm-desc-rendered';
-        content.innerHTML = renderMarkdownToHtml(block.lines.join('\n'));
+        const dated = /^(comments|results)$/i.test(block.name);
+        const lines = dated ? block.lines.map(line=>line.replace(/^- (\d{4}-\d\d-\d\dT\S+) — /, (match,iso)=>{
+          const date = new Date(iso);
+          return isNaN(date) ? match : '- '+date.toLocaleString(undefined,{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'})+' · ';
+        })) : block.lines;
+        content.innerHTML = renderMarkdownToHtml(lines.join('\n'));
         section.append(heading, content); (current ? document.getElementById('tmCurrentSections') : records).append(section);
       }
       renderTmSubtasks();
@@ -3822,10 +3842,10 @@
         if (needs) pending.push(`${needs} prerequisite${needs === 1 ? '' : 's'}`);
         if (subs) pending.push(`${subs} subtask${subs === 1 ? '' : 's'}`);
         if (checks) pending.push(`${checks} check${checks === 1 ? '' : 's'}`);
-        summary.textContent = tmTask.checked ? 'Completed. Reopen to make changes.'
+        summary.textContent = tmTask.checked ? ''
           : !tmDetailLoaded ? 'Task checks are not loaded yet.'
           : pending.length ? 'Before completing: ' + pending.join(' · ')
-          : 'No open checks. Completion will verify the saved task.';
+          : '';
       }
       refreshTaskSaveState();
     }
@@ -3837,7 +3857,7 @@
       el.dataset.error = String(Boolean(state.error));
       el.textContent = state.pending ? 'Saving task notes…' : state.error
         ? 'Task notes were not saved. Review the error and retry, or reopen to load the saved file.'
-        : tmDetailLoaded ? 'Task notes loaded from file.' : 'Loading task notes…';
+        : tmDetailLoaded ? '' : 'Loading task notes…';
     }
 
     // Mount a read-only rendered description that collapses when it's tall, with an
@@ -4167,12 +4187,9 @@
         }
         wrap.appendChild(row);
       });
-      if (!list.length) {
+      if (!list.length && !tmDetailLoaded) {
         const hint = document.createElement('div');
-        hint.style.cssText = 'font-style: italic; font-size: 13px; color: var(--text-muted); padding: 4px 0;';
-        hint.textContent = tmDetailLoaded
-          ? 'Add the concrete pass/fail checks that gate this task — completion requires every check passed or waived.'
-          : 'Loading checks…';
+        hint.textContent = 'Loading checks…';
         wrap.appendChild(hint);
       }
       const add = document.createElement('button');
@@ -4411,13 +4428,16 @@
         if (!brief && (!task || !tmDetailLoaded || tmDescDirty || !await taskDetailIsPersisted(task.id))) throw Error('Save the open task details first.');
         const source = brief ? null : await readTaskDetail(task.id);
         if (!brief && task !== tmTask) return;
-        const lines = brief ? ['# ' + boardTitle, '', 'Agent guide: ' + guideUrl,
-          'Read .tasks/CLAUDE.md, .tasks/TASKS.md and .tasks/MILESTONES.md. Open .tasks/tasks/<id>.md for the task you take.',
-          'Coordinate with its owner. Post results and evidence, then move work to Review when a decision is needed.', '',
-          ...sections.flatMap(section => [ '## ' + section.name, ...(tasks[section.id] || []).map(t =>
-            '- [' + (t.checked ? 'x' : ' ') + '] ' + t.title + ' #' + t.id + ' · ' + (t.owner || 'Unassigned')
-            + (t.needs?.length ? ' · needs ' + t.needs.map(id=>'#'+id).join(', ') : '')), '' ]),
-          'Snapshot ' + new Date().toISOString() + '. Re-read the project files before editing.'] : [];
+        const rank = t => ({ review:1, active:2, 'to-do':3 }[t.section] || 4);
+        const open = brief ? allTasks().filter(t=>!t.checked).sort((a,b)=>rank(a)-rank(b)) : [];
+        const lines = brief ? ['# ' + boardTitle, '', 'Open tasks (' + open.length + ')',
+          ...open.slice(0,8).map(t => [
+            '#' + t.id, t.title.slice(0,180), sections.find(s=>s.id===t.section)?.name, t.owner,
+            t.needs?.length && 'needs ' + t.needs.map(id=>'#'+id).join(', ')
+          ].filter(Boolean).join(' · ')),
+          '', 'Check current details with node .tasks/board-server.mjs agent brief ID before editing.',
+          'Save the result and close verified work. Use Review for decisions.',
+          'Snapshot ' + new Date().toISOString() + ' · ' + guideUrl] : [];
         editingRecord = { mode, task, source };
         document.getElementById('recordHeading').textContent = {brief:'Project handoff',comment:'Add a comment',result:'Post a result',record:'Edit task record'}[mode];
         document.getElementById('authorField').hidden = brief || mode === 'record';
@@ -4478,7 +4498,10 @@
           '', 'Agent guide: ' + guideUrl, '', '## Saved task notes', detail.body || 'No additional notes.', '',
           `Snapshot copied ${new Date().toISOString()}. Source: .tasks/TASKS.md and .tasks/tasks/${task.id}.md.`,
           'Re-read the current project files before applying changes. If you cannot access them, propose updates for review; do not claim the live board changed.'];
-        await navigator.clipboard.writeText(lines.join('\n'));
+        const compact = [lines[0], boardTitle + ' · ' + status + (task.owner ? ' · ' + task.owner : ''),
+          task.note, (task.needs || []).length && lines[7], ...openSubtasks(task).slice(0,4).map(s=>'[ ] '+s.text),
+          ShaughvTaskRecords.compact(detail.body).summary, 'Check current task #'+task.id+' before editing.'].filter(Boolean);
+        await navigator.clipboard.writeText((event.shiftKey ? lines : compact).join('\n'));
         button.textContent = 'Copied'; showStatus('Handoff copied. Paste it into Codex or ChatGPT to continue.');
         setTimeout(() => { button.textContent = 'Copy handoff'; }, 1800);
       } catch (error) { showStatus('Could not copy handoff: ' + error.message); }
@@ -4538,36 +4561,31 @@
     let msDescSaving = false;
     let msReloadDeferred = false;
     let msDescExpanded = false;           // read-only description: Show more/less state, survives re-renders
-    let railCollapsed = false;
-    try { railCollapsed = localStorage.getItem('shaughv-tasks-rail') === 'collapsed'; } catch (_) {}
+    let railCollapsed = true;
+    try { railCollapsed = localStorage.getItem('shaughv-tasks-rail') !== 'open'; } catch (_) {}
     let lastMsPct = {};                   // id → last rendered fill %, so the bar sweeps, not jumps
     let lastMsCounts = {};                // id → last "NN/NN" text, for the Slot Roll
 
     function renderMilestoneRail() {
       if (!SERVER_MODE || !milestoneRail) return;
-      milestoneRail.style.display = '';
-      milestoneRail.innerHTML = '';
-
-      const header = document.createElement('div');
-      header.className = 'ms-rail-header';
-      const toggle = document.createElement('button');
-      toggle.className = 'ms-rail-toggle';
-      toggle.setAttribute('aria-expanded', String(!railCollapsed));
-      toggle.setAttribute('aria-controls', 'msRailBody');
-      toggle.innerHTML = `${icon('chevron-down', 14)} Milestones <span class="ms-rail-count">${pad2(milestones.length)}</span>`;
-      toggle.addEventListener('click', () => {
-        railCollapsed = !railCollapsed;
-        try { localStorage.setItem('shaughv-tasks-rail', railCollapsed ? 'collapsed' : 'open'); } catch (_) {}
+      const toggle=document.getElementById('milestoneToggle');
+      toggle.hidden=!milestones.length;
+      toggle.setAttribute('aria-expanded',String(!railCollapsed));
+      const m=milestoneById(activeMilestoneFilter) || milestones[0];
+      if (m) {
+        const {done,total}=milestoneProgress(m);
+        toggle.title=m.title;
+        toggle.setAttribute('aria-label',milestones.length===1 ? 'Milestone: '+m.title : 'Milestones');
+        toggle.innerHTML=icon('target')+'<span>'+escapeHtml(activeMilestoneFilter || milestones.length===1 ? m.title : milestones.length+' milestones')+'</span>'
+          +(total && (activeMilestoneFilter || milestones.length===1) ? done+'/'+total : '')+icon('chevron-down');
+      }
+      toggle.onclick=()=>{
+        railCollapsed=!railCollapsed;
+        try { localStorage.setItem('shaughv-tasks-rail',railCollapsed?'collapsed':'open'); } catch {}
         renderMilestoneRail();
-      });
-      const newBtn = document.createElement('button');
-      newBtn.className = 'ms-new-btn';
-      newBtn.innerHTML = `${icon('plus', 12)} New milestone`;
-      newBtn.addEventListener('click', () => { railCollapsed = false; renderMilestoneRail(); startAddingMilestone(); });
-      header.appendChild(toggle);
-      header.appendChild(newBtn);
-      milestoneRail.appendChild(header);
-
+      };
+      milestoneRail.style.display = railCollapsed || !milestones.length ? 'none' : '';
+      milestoneRail.innerHTML='';
       const bodyEl = document.createElement('div');
       bodyEl.className = 'ms-rail-body' + (railCollapsed ? ' collapsed' : '');
       bodyEl.id = 'msRailBody';
@@ -4597,7 +4615,7 @@
             ${milestoneInconsistent(m) ? `<span style="color: var(--text-secondary); line-height: 0;" title="Marked done, but child tasks are still open">${icon('alert-triangle', 12)}</span>` : ''}
           </div>
           <div class="ms-meta">
-            <span class="ms-target"${overdue ? ' style="color: var(--accent);" title="Target date passed with open tasks"' : ''}>${m.target ? 'target ' + m.target : 'no target'}</span>
+            <span class="ms-target"${overdue ? ' style="color: var(--accent);" title="Target date passed with open tasks"' : ''}>${m.target ? 'target ' + m.target : ''}</span>
             <span class="ms-count" data-ms-count-for="${m.id}">${countText}</span>
           </div>
           <div class="ms-progress"><div class="ms-progress-fill" data-ms-fill-for="${m.id}"></div></div>
@@ -4668,6 +4686,7 @@
       input.type = 'text';
       input.className = 'ms-new-input';
       input.placeholder = 'Milestone title…';
+      milestoneRail.style.display = '';
       tile.replaceWith(input);
       input.focus();
       let committed = false;
@@ -5321,7 +5340,26 @@
         if (event.key === 'Enter') { event.preventDefault(); input.blur(); }
       });
     }
-    window.addEventListener('resize', () => { if (tmTask) sizeTitle(tmTitleEl); if (msTask) sizeTitle(msTitleEl); });
+    // Font swaps and the width of an ID can change line breaks after the first
+    // measurement. Ignore height-only notifications from sizing the textarea.
+    function resizeOpenTitles() {
+      if (tmTask) sizeTitle(tmTitleEl);
+      if (msTask) sizeTitle(msTitleEl);
+    }
+    window.addEventListener('resize', resizeOpenTitles);
+    document.fonts?.addEventListener('loadingdone', resizeOpenTitles);
+    if (window.ResizeObserver) {
+      const widths = new WeakMap();
+      const observer = new ResizeObserver(entries => {
+        for (const { target, contentRect: { width } } of entries) {
+          if (width === widths.get(target)) continue;
+          widths.set(target, width);
+          if (width) requestAnimationFrame(() => { if (target.clientWidth) sizeTitle(target); });
+        }
+      });
+      observer.observe(tmTitleEl);
+      observer.observe(msTitleEl);
+    }
 
     for (const overlay of [modalOverlay, msModalOverlay]) {
       const dialog = overlay.querySelector('.modal');
@@ -5345,7 +5383,12 @@
     }
 
     applyBoardIdentity(window.SHAUGHV_TASKS_BOARD?.boardTitle, '');
-    startFreshnessClock();              // live/seconds/stale badge (both modes)
+    document.getElementById('brandYear').textContent=new Date().getFullYear();
+    if (!SERVER_MODE) startFreshnessClock();
+    for (const pop of document.querySelectorAll('.popover')) {
+      document.addEventListener('click', e=>{ if (!pop.contains(e.target) || e.target.closest('.menu > button,[data-home]')) pop.open=false; });
+      document.addEventListener('keydown', e=>{ if (pop.open && e.key==='Escape') { pop.open=false; pop.querySelector('summary').focus(); } });
+    }
 
     if (SERVER_MODE) {
       document.getElementById('boardEmptyState').innerHTML = '<div class="brand-loading"><shaughv-loader aria-hidden="true"></shaughv-loader><span>Loading your workspace…</span></div>';
@@ -5357,15 +5400,15 @@
         if (!await loadBoardIdentityFromServer()) return;
         await loadMilestonesFromServer();
         await loadTasksFromServer(true);
-        if (sourceMismatch) return;
+        if (sourceMismatch || !taskFileName) return;
+        projectUI = createProjectUI();
+        await projectUI.start();
         startWatching();
-        loadMemoryFromServer();
       })();
     }
   </script>
-  <!-- Keep the local board usable while the hosted enhancements load. -->
-  <link rel="stylesheet" href="https://cdn.shaughv.com/brand/shaughv/components.css">
-  <script async src="https://cdn.shaughv.com/js/shaughv-cursor.js?v=2026-10-21.4" crossorigin="anonymous" integrity="sha384-brXH1L1yhly0z0T2QlBB/uSvPBb9OTYVidWqjeJNP7h+Le9/i65oN9QV8qMvyawC"></script>
-  <script async data-auto src="https://cdn.shaughv.com/js/shaughv-dropdown.js?v=2026-10-21.2" crossorigin="anonymous" integrity="sha384-gnSstj2cCyJB6MBLfT9x0b80nOHVoWio0JWNqinyGwbNDM1FOxPAlBhwEvMmcqvG"></script>
+  <link rel="stylesheet" href="./vendor/brand/shaughv/components.css?v=0a014865c0ea">
+  <script async src="./vendor/js/shaughv-cursor.js?v=6a2a82447135"></script>
+  <script async data-auto src="./vendor/js/shaughv-dropdown.js?v=c127cc9b2246"></script>
 </body>
 </html>
