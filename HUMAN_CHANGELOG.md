@@ -18,6 +18,7 @@ has implementation details; [the README](README.md) describes current features a
 - Goose does less repeated work between frames so your computer can rest more often.
 
 ### Behind the scenes
+- The team can open a shared task board offline and pick up updates when reconnected.
 - The Windows installer check can now finish reading the tray status even when Goose has no errors to report.
 - We checked that the website delivers the right downloads and that updating a Mac keeps your settings and login choices.
 - The release notes show which checks passed and where Goose still uses more memory than we want.

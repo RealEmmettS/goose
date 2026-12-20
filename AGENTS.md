@@ -211,9 +211,8 @@ linked task using `(needs #id)`. Do not bury dashboard-trackable steps in prose.
 
 Use the SHAUGHV tasks skills: `tasks-start` for initialization/repair/resume, `tasks-create`
 for well-formed tasks and subtasks, `tasks-management` for format/completion, `tasks-update`
-for reconciliation, `tasks-memory` for board memory, and `tasks-remove` for removal. If an
-installed skill is missing or stale, prefer the harness-native update, then the relevant
-current source under `RealEmmettS/shaughv-tasks/skills/`.
+for reconciliation, `tasks-memory` for board memory, and `tasks-remove` for removal. Use the skills in
+`update.skills` when setup returns it, otherwise use `.agents/skills/`.
 
 ## Checks
 
@@ -246,4 +245,4 @@ Keep current guidance in README, AGENTS, CLAUDE, ADRs, and the task board consis
 
 ## Task management system
 
-Work from .tasks/TASKS.md, .tasks/MILESTONES.md and .tasks/CLAUDE.md. Read the active task in .tasks/tasks/<id>.md. Humans and agents share the board, review queue, comments, results and success criteria. Run `node .tasks/board-server.mjs agent help` for revision-checked edits. Setup and operating guide: https://github.com/RealEmmettS/shaughv-tasks/blob/main/AGENT-QUICKSTART.md
+Run `node .tasks/setup.mjs` to update and open the board. Use `node .tasks/board-server.mjs agent brief` (or `brief ID`) for shared tasks across worktrees. Track edits on a task. After verifying, use finish ID --by NAME --text RESULT. Save decisions for Review. Use checkin for larger jobs. See `agent help` for commands. Setup and operating guide: https://github.com/RealEmmettS/shaughv-tasks/blob/main/AGENT-QUICKSTART.md
