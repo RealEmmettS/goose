@@ -40,6 +40,7 @@
   - [ ] Close evidence after the v1.3.7 official Windows installed acceptance.
 
 ## Done
+- [x] **Keep task tracking in the background until the board is requested** (owner Codex) #2164b8
 - [x] **Qualify and publish Goose 1.12.0** (needs #g18, #g19, #g20) (owner codex) #g21
   - [x] Verify exact source and signed candidate across eight targets
   - [x] Review motion clips, settings and all measurements with operator before tagging
